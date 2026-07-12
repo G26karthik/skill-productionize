@@ -1,5 +1,6 @@
 ---
 name: productionize
+version: 1.0.0
 description: >
   Transform a codebase into production-grade code. Classifies code as statement vs seam
   first, then applies documentation, error handling, input validation, structured logging,
