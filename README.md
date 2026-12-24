@@ -66,6 +66,15 @@ Commit your work first, so that you can review the result as one diff. Your agen
 The agent cannot mark its own work as proven, and the gate never says "ready". The design, its trade-offs and the threat model are in
 [docs/architecture.md](docs/architecture.md). What "production" means here, up to very large scale, is in [docs/production.md](docs/production.md).
 
+## What it runs and sends
+
+- The server is one Node process on your machine. It makes no network calls and collects no data.
+- It reads your project, runs read-only `git` commands, and writes only to `.productionize/` in your project and to temporary copies.
+- `prove_fix` runs your project's own tests, and only after you say yes or start the server with `--allow-run`. Those tests can do whatever your code does, including use the
+  network, so approve it only for projects you would run anyway.
+- `mcp/dist/productionize.mjs` is built from `mcp/src/` and is not minified. CI fails if the two differ.
+- The sample projects in `evals/` have security holes on purpose, to test the skill. Nothing in the plugin runs them. Do not deploy them.
+
 ## Does it help?
 
 Measured on 2026-12-24 by attacking the code each run left behind. The project below was written by an independent agent that never saw this skill: a
