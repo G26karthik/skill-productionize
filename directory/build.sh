@@ -18,6 +18,8 @@ manifest=$(git show HEAD:.claude-plugin/plugin.json | node -e '
   const p = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
   delete p.mcpServers; delete p.network;
   p.keywords = p.keywords.filter((k) => k !== "mcp");
+  p.privacyPolicyUrl = p.repository + "/blob/claude-directory/README.md#privacy";
+  p.supportUrl = p.repository + "/issues";
   p.description = "Makes existing code safe to run for real users: finds production defects, fixes them with small tested changes, and reports what still needs a human.";
   console.log(JSON.stringify(p, null, 2));' | git hash-object -w --stdin)
 add "$manifest" .claude-plugin/plugin.json
