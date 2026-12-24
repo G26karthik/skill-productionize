@@ -69,4 +69,7 @@ environment: it runs their tests.
    publishes to the [MCP Registry](https://modelcontextprotocol.io/registry/quickstart.md). It logs in with GitHub's short-lived identity, so there is
    no token to store.
 
+4. Run `directory/build.sh && git push origin claude-directory`. This refreshes the skill-only edition that the Claude plugin directory follows.
+   The directory takes local MCP servers only from Verified organizations, so that edition has no server.
+
 GitHub Marketplace takes Actions and Apps, not MCP servers. The `gate` command is what a future Action would run.
