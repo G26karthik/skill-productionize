@@ -21,7 +21,7 @@ that access is reviewed. For each item say which it is: **verified** (you ran or
 - **Recovery.** Backups are configured, encrypted and kept away from the main account. The restore
   is a script, not a memory.
 - **Supply chain.** Lockfile, dependency and image scanning, and a software bill of materials built
-  in CI. `SECURITY.md` says how to report a weakness.
+  in CI. A security policy says how to report a weakness.
 - **Cost.** Limits on autoscaling, model calls and log volume. Resources carry an owner tag.
 - **Retirement.** Deprecated endpoints warn callers, count their use and give a date.
 

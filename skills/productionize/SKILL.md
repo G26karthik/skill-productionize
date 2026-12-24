@@ -8,7 +8,7 @@ metadata:
 
 # productionize
 
-Target: `$ARGUMENTS`. If that is empty or still shows a placeholder, the target is the whole repository.
+The target is the files, folder or project named in the request. If none is named, it is the whole repository.
 
 Production means that strangers depend on this code while nobody is watching it. It is ready when a
 named owner can notice failure, limit it, recover from it and change the code safely, with proof in
@@ -17,15 +17,9 @@ shown to work, or listed for a human with the reason. A file with no findings is
 file: leave it untouched. If the user asked only for an audit or review, do steps 1, 2 and 5 and
 edit nothing.
 
-**If the productionize MCP tools are available, use them for what they do better than you.** `scan_repo`
-before you change anything: it saves the starting point. `record_finding` for the list of findings.
-`prove_fix` once per test file with all its claims, after your last edit. `check_gate` before you report, and put its
-evidence table in the report. The scan is a list of places to read, not the audit: most serious
-defects are not patterns. If a tool is missing or refuses, do the step yourself and say so.
-
 ## 1. Scope
 
-Read the README, manifests, CI, deploy config, schema and tests. Then settle four things.
+Read the docs, manifests, CI, deploy config, schema and tests. Then settle four things.
 
 **What is in.** Skip scratch, example, vendored and generated code, and anything marked as a
 prototype. If the whole target is out of scope, say so and stop.
@@ -47,7 +41,7 @@ checks, metrics, containers, config modules) to T0 or T1 code.
 it is unknown, say so, and flag only code whose cost grows without a limit.
 
 **The contracts.** List what others rely on: public signatures, response fields, exit codes,
-stdout format, env var names, table columns, log and metric names. These stay as they are.
+stdout format, names of environment variables, table columns, log and metric names. These stay as they are.
 
 Run the existing tests, linter and type checker now, so that you can tell your failures from old ones.
 
@@ -97,7 +91,7 @@ Then read only the reference that matches what you found:
 | Something that gets deployed: migrations, probes, telemetry, containers | `references/operations.md` |
 | Stated growth or large numbers, or tables shared by many customers | `references/scale.md` |
 | Several customers' or people's personal data, company buyers, several teams | `references/enterprise.md` |
-| An LLM SDK, an agent loop or an MCP server | `references/llm-agents.md` |
+| An LLM SDK, a model that picks tools in a loop, or an MCP server | `references/llm-apps.md` |
 | TypeScript, Python, Go, Rust, Java or Kotlin you are about to edit | that section of `references/languages.md` |
 
 ## 3. Fix
@@ -118,8 +112,8 @@ Work through data loss and security, then wrong results, then operability.
   needs a decision, not because it is work.
 - Comment only what the next editor would otherwise break. Never invent history, ticket numbers
   or load figures. Leave existing warning comments in place.
-- Stay in the working tree. Do not deploy, migrate or delete real data, rotate credentials, use
-  credentials you find, or rewrite git history. Do not stash, reset or discard the user's
+- Stay in the working tree. Do not deploy, migrate or delete real data, rotate secrets, use any
+  key or login you find, or rewrite the commit history. Do not stash, reset or discard the user's
   uncommitted work.
 - Take a committed secret out of the code and tell the human to rotate it. Name the file and the
   setting. Never repeat the value in a report, test, comment or log.
