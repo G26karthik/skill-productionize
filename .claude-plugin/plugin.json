@@ -15,6 +15,9 @@
     "sre",
     "mcp"
   ],
+  "network": {
+    "hosts": []
+  },
   "mcpServers": {
     "productionize": {
       "command": "node",
