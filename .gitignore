@@ -1,2 +1,5 @@
 .env
 .serena/
+__pycache__/
+node_modules/
+evals/runs/

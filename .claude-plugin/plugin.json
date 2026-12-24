@@ -1,0 +1,26 @@
+{
+  "name": "productionize",
+  "version": "3.0.0",
+  "description": "Makes existing code safe to run for real users: finds production defects, proves each fix by running it with and without the change, and reports what still needs a human.",
+  "author": {
+    "name": "G. Karthik Koundinya"
+  },
+  "homepage": "https://github.com/G26karthik/skill-productionize",
+  "repository": "https://github.com/G26karthik/skill-productionize",
+  "license": "MIT",
+  "keywords": [
+    "production-readiness",
+    "reliability",
+    "security",
+    "sre",
+    "mcp"
+  ],
+  "mcpServers": {
+    "productionize": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/mcp/dist/productionize.mjs"
+      ]
+    }
+  }
+}

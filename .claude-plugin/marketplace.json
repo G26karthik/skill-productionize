@@ -1,0 +1,15 @@
+{
+  "name": "productionize",
+  "owner": {
+    "name": "G. Karthik Koundinya"
+  },
+  "description": "The productionize skill and its MCP server.",
+  "plugins": [
+    {
+      "name": "productionize",
+      "source": "./",
+      "category": "development",
+      "description": "Makes existing code safe to run for real users: finds production defects, proves each fix, and reports what still needs a human."
+    }
+  ]
+}
