@@ -1,0 +1,78 @@
+{
+  "manifest_version": "0.3",
+  "name": "productionize",
+  "display_name": "Productionize",
+  "version": "3.0.0",
+  "description": "Finds production defects in a project, proves fixes by running tests with and without them, and checks the evidence.",
+  "author": {
+    "name": "G. Karthik Koundinya",
+    "url": "https://github.com/G26karthik"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/G26karthik/skill-productionize.git"
+  },
+  "license": "MIT",
+  "keywords": [
+    "production-readiness",
+    "reliability",
+    "security",
+    "testing"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "productionize.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/productionize.mjs",
+        "--root",
+        "${user_config.project}"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "scan_repo",
+      "description": "Scan the project for defects that leave a pattern"
+    },
+    {
+      "name": "record_finding",
+      "description": "Save findings and decisions"
+    },
+    {
+      "name": "prove_fix",
+      "description": "Run a test with and without the fix"
+    },
+    {
+      "name": "check_gate",
+      "description": "Check that the evidence is complete"
+    },
+    {
+      "name": "estimate_load",
+      "description": "Do the load arithmetic"
+    },
+    {
+      "name": "get_checklist",
+      "description": "Read one part of the method"
+    }
+  ],
+  "user_config": {
+    "project": {
+      "type": "directory",
+      "title": "Project folder",
+      "description": "The project to work on. The server reads nothing outside it.",
+      "required": true
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=22.18"
+    }
+  }
+}

@@ -1,55 +1,33 @@
-# productionize — production-grade code rules
+# Production rules
 
-These rules apply to every file you write or touch in any project where this skill is
-installed. Full canonical rules live in `rules/` — read them when a section below tells
-you to. The complete transformation workflow (audit → transform → report) is in `SKILL.md`.
+Copy this file into your project, or paste it into the `AGENTS.md` you already have. It works alone.
 
-## Rule 0 — classify before you code (rules/00-production-orchestrator.md)
+Before you write or change code, decide which kind it is:
 
-Assume code ships to real users at scale: 10k+ concurrent users, 1M+ records.
-Production grade is not more code — a correct two-line solution beats a wrong
-twenty-line one.
+- **Statement**: one caller, no boundary, no shared state, no untrusted input. Write the fewest
+  lines that are correct. No interface, wrapper or config.
+- **Seam**: crosses a process, network, team or trust boundary, touches shared state, or has a
+  side effect that cannot be undone. Apply the rules below.
 
-Classify every unit before writing it:
+For a seam:
 
-- **Statement** — single call site, one implementation, no process/service/team
-  boundary, no shared mutable state, no untrusted input.
-  → Write it inline, minimum lines. No interface, no dependency injection, no pattern.
-- **Seam** — multiple callers or implementations, crosses a boundary, shared state,
-  untrusted input, or load-bearing at the assumed scale.
-  → Apply the seam rules below.
+- Check input where it enters, including the allowed values. A signature or login does not make
+  the values valid.
+- For every ID from a client, check that this caller may touch that object.
+- Give each remote call a timeout. Retry only harmless repeats, at one layer, at most 3 attempts.
+  Send one stored idempotency key for all attempts of an operation that has a side effect.
+- After a timeout the outcome is unknown. Keep a record that can be settled later.
+- Use one conditional write or a unique constraint instead of read, decide, write.
+- Give every list, queue, cache and fan-out a maximum.
+- Login, permissions, money and deletes fail closed. Optional features and config refresh keep the
+  last good value.
+- Never report success after a failure. Keep secrets, personal data and exception text out of
+  logs and replies.
+- Do not rename or drop a column in the release that changes the code using it.
+- Get the choices right that are hard to change later: IDs, the customer key on each row, API shape,
+  UTC time, and money as integers or decimals.
 
-Over-classifying a statement produces ceremony. Under-classifying a seam produces code
-that falls over under load. When unsure, run the system-design checklist first.
+Take load and data sizes from the project. If they are unknown, say so. Do not invent them.
 
-## Seam rules
-
-1. **System design first** (rules/01-system-design.md) — before the first line of a
-   seam, answer: load, volume, concurrency, latency budget, backpressure, failure
-   blast radius, next bottleneck, delivery (paginate/stream, never load 1M rows to
-   show 20). Leave the answers as a short design-note comment above the code.
-2. **Structure & coupling** (rules/02-structure-and-coupling.md) — single
-   responsibility; expose interface, hide implementation; inject dependencies
-   (client, store, clock); strategy/composition over growing if/elif chains once a
-   second variant exists; a fake must be swappable for a real dependency in tests.
-3. **Portability & defense** (rules/03-portability-and-defense.md) — cross-platform
-   primitives; config from env, never hardcoded OS paths; fail fast/safe/loud, no
-   partial writes, no swallowed exceptions; least privilege; safe defaults (deny over
-   allow, fail closed).
-4. **Testability & handoff** (rules/04-testability-and-docs.md) — intern-on-vacation
-   test suite; separate decision logic from I/O; self-documenting names, comments for
-   why not what; no abstraction without a second real user.
-
-## Definition of done (rules/05-definition-of-done.md)
-
-Nothing is finished until: linter clean on changed files, type checker clean, the code
-actually ran and passed (not "would pass"), every touched seam has its design-note
-comment, existing tests still pass. Missing tooling (no linter/test runner) is a
-finding to report — never a step to skip silently.
-
-## Full transformation
-
-To run the complete production-readiness pass (9 audit categories + seam audits +
-PRODUCTION_CHANGES.md report), follow `SKILL.md`. Supporting playbooks:
-`patterns/standards.md`, `patterns/error-handling.md`, `patterns/security.md`,
-`examples/before-after.md`.
+Work is done when the changed behaviour, including its error path, was run and the output seen.
+If something could not be run, say "not run" and why. Do not loosen a test to make it pass.

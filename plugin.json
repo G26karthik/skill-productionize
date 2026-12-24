@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "productionize",
+  "version": "3.0.0",
+  "description": "Makes existing code safe to run for real users: finds, fixes and proves production defects, then reports what still needs a human.",
+  "author": {
+    "name": "G. Karthik Koundinya"
+  },
+  "repository": "https://github.com/G26karthik/skill-productionize",
+  "license": "MIT",
+  "keywords": [
+    "production-readiness",
+    "reliability",
+    "security",
+    "sre",
+    "code-review"
+  ]
+}

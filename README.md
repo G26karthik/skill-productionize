@@ -1,154 +1,111 @@
 # productionize
 
+[![ci](https://github.com/G26karthik/skill-productionize/actions/workflows/ci.yml/badge.svg)](https://github.com/G26karthik/skill-productionize/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Skill Standard](https://img.shields.io/badge/agentskills.io-SKILL.md-blue)](https://agentskills.io)
-[![AGENTS.md](https://img.shields.io/badge/agents.md-compatible-green)](https://agents.md)
-[![Version](https://img.shields.io/badge/version-1.0.0-informational)](SKILL.md)
 
-**Transform any codebase into production-grade, industry-standard code with one command — in any of 8 AI coding agents.**
+Makes existing code safe to run for real users. An agent skill finds and fixes the defects that cause outages, data loss,
+breaches and silent errors. An MCP server then **proves each fix by machine**: it runs the test on two copies of your project,
+with and without the fix, and accepts it only if the test fails in one and passes in the other.
 
-The core idea: before touching code, classify every unit as a **statement** (single call
-site, no boundary — gets minimum lines, zero ceremony) or a **seam** (crosses a boundary,
-shared state, untrusted input, load-bearing at 10k+ users / 1M+ records — gets full
-rigor). This prevents the two classic failure modes of AI-generated code: five lines of
-ceremony around a one-line check, and the API handler that falls over at 2,000
-concurrent jobs.
+It also knows when to stop. Every edit has to serve a finding with a named trigger and a bad outcome, so a healthy file stays
+untouched and a small CLI does not get a service's machinery.
 
----
+## Install
 
-## Agent compatibility
-
-| Agent | What it reads | How to install |
-|---|---|---|
-| **Claude Code** | `SKILL.md` (agentskills.io standard) | `cp -r . ~/.claude/skills/productionize/` → run `/productionize` |
-| **OpenAI Codex** | `AGENTS.md` (auto) + `SKILL.md` skills | Rules: nothing to do — `AGENTS.md` auto-loads. Skill: `cp -r . ~/.codex/skills/productionize/` → `$productionize` |
-| **Cursor** | `.cursor/rules/*.mdc` + `AGENTS.md` (auto) | Nothing to do — both auto-load when this repo's files are in your project |
-| **Google Antigravity** | `AGENTS.md` (auto, v1.20.3+) + `.agent/rules/` | Nothing to do — auto-loads. Native rules in `.agent/rules/productionize.md` |
-| **Kiro (AWS)** | `.kiro/steering/*.md` + `AGENTS.md` (auto) | Nothing to do — steering file live-inlines the canonical rules via `#[[file:]]` refs |
-| **OpenCode (SST)** | `AGENTS.md` (auto) + Claude skills compat | Nothing to do — `AGENTS.md` auto-loads; also reads `~/.claude/skills/` |
-| **OpenClaw** | `SKILL.md` (Claude-compatible) | `cp -r . <workspace>/skills/productionize/` or `~/.agents/skills/productionize/` |
-| **Hermes (Nous)** | `SKILL.md` (requires `version` field — included) | `cp -r . ~/.hermes/skills/engineering/productionize/` (skills are user-level only) |
-
-**Two delivery modes, one source of truth:**
-
-- **Passive rules** (always on while you code): `AGENTS.md`, `.cursor/rules/`,
-  `.agent/rules/`, `.kiro/steering/` — the agent applies statement/seam discipline to
-  every edit it makes in your project.
-- **Active transformation** (on demand): `SKILL.md` — run it to audit and fix an entire
-  existing codebase, producing a `PRODUCTION_CHANGES.md` report.
-
-All adapters point at the same canonical content in `rules/` — edit rules once,
-every agent picks it up.
-
----
-
-## What each file does
-
-| Path | Responsibility | Loaded by |
-|---|---|---|
-| `SKILL.md` | The executable skill: 5-phase transformation workflow (classify → discover → audit → transform → verify & report) | Claude Code, Codex, OpenClaw, Hermes, OpenCode |
-| `AGENTS.md` | Condensed always-on rules per the [agents.md](https://agents.md) standard | Codex, Cursor, OpenCode, Antigravity, Kiro |
-| `rules/00-production-orchestrator.md` | **Canonical.** Statement vs seam classification + minimalism ladder + routing | Referenced by every adapter |
-| `rules/01-system-design.md` | **Canonical.** 8-question capacity checklist (load, volume, concurrency, latency, backpressure, blast radius, next bottleneck, delivery) + worked example | Referenced by every adapter |
-| `rules/02-structure-and-coupling.md` | **Canonical.** SRP, encapsulation, dependency injection, open/closed — seams only | Referenced by every adapter |
-| `rules/03-portability-and-defense.md` | **Canonical.** Cross-platform, fail fast/safe/loud, least privilege, safe defaults | Referenced by every adapter |
-| `rules/04-testability-and-docs.md` | **Canonical.** Intern-on-vacation test bar, pure functions, YAGNI for structure | Referenced by every adapter |
-| `rules/05-definition-of-done.md` | **Canonical.** 5-point acceptance gate — nothing is "done" until linter/types/tests ran clean | Referenced by every adapter |
-| `.cursor/rules/*.mdc` | Cursor-native mirror of the six rules (`alwaysApply: true`) | Cursor |
-| `.agent/rules/productionize.md` | Antigravity-native rule pointing at canonical `rules/` | Antigravity |
-| `.kiro/steering/productionize.md` | Kiro steering that live-inlines `rules/` via `#[[file:]]` (zero drift) | Kiro |
-| `patterns/standards.md` | Per-language idioms: TypeScript, Python, Go, Rust, Java | SKILL.md workflow |
-| `patterns/error-handling.md` | Error-class hierarchy + boundary-catcher playbook | SKILL.md workflow |
-| `patterns/security.md` | Security hardening checklist (secrets, SQLi, XSS, deps) | SKILL.md workflow |
-| `examples/before-after.md` | Concrete before/after transformation examples | SKILL.md workflow |
-
----
-
-## Usage
-
-### Active mode — transform a codebase
+**Claude Code**, skill and server together:
 
 ```
-/productionize              # entire codebase       (Claude Code / OpenClaw)
-/productionize src/         # specific folder
-/productionize src/api/users.ts   # single file
-$productionize              # Codex
+/plugin install productionize --marketplace G26karthik/skill-productionize
 ```
 
-### Passive mode — rules while you code
+**Codex**, skill:
 
-Drop this repo's files into your project (or install project-wide). Every edit the
-agent makes then goes through: classify → statement gets one line, seam gets the
-system-design checklist + coupling + defense + test rules + done-gate.
+```bash
+codex plugin marketplace add G26karthik/skill-productionize
+codex plugin add productionize@productionize
+```
 
----
+**Cursor, Copilot, Gemini CLI, Antigravity, Kiro CLI, OpenCode, OpenClaw and others**, skill:
 
-## What you get when you run it
+```bash
+gh skill install G26karthik/skill-productionize productionize --agent <name> --scope user
+```
 
-Every run produces **`PRODUCTION_CHANGES.md`** with:
+To add the server in Codex, Cursor, Claude Desktop or any other MCP client, see [docs/mcp.md](docs/mcp.md). It runs on your machine,
+needs Node 22.18 or newer, and needs no account.
 
-| Output | Contents |
+## Use
+
+```
+/productionize                     whole repo
+/productionize src/api             one folder
+"audit this for production, change nothing"
+```
+
+Commit your work first, so that you can review the result as one diff. Your agent's normal permission prompts apply.
+
+## How it works
+
+1. **Scope.** Picks a tier from evidence in the repo, from T0 (script) to T3 (money, login, personal data). Each tier owes a different
+   amount. Real load comes from the project and is never invented.
+2. **Audit.** Asks nine questions of every place where code crosses a boundary: input, failure, unknown outcome, twice, at once,
+   growth, access, rollout, and choices that are hard to change later.
+3. **Fix.** The smallest change per finding. If a full fix needs several releases, it does the part that is safe today.
+4. **Prove.** A test that sends the triggering input and fails without the fix.
+5. **Report.** What to do before you deploy, what was fixed and how it was proven, what needs a human, and what was not checked.
+
+| MCP tool | What it does |
 |---|---|
-| Summary table | Found / Fixed / Needs-review counts across 12 audit categories |
-| Seams identified | Each seam: location, why it's a seam, its design-note summary |
-| Files modified | Per-file changelog by category |
-| Needs manual attention | Risky changes flagged, not auto-applied — including missing tooling (no linter/test runner) |
-| Conventions established | New `constants`, `config`, `.env.example`, logger setup |
-| Definition-of-done results | Pass/fail per gate: linter, types, code-ran, design notes, tests |
-| Test results | Actual runner output — never "would pass" |
+| `scan_repo` | Saves the starting point and lists places to read, from 14 precise rules |
+| `record_finding` | Saves each decision as a small file in the repo, so that any session can carry on |
+| `prove_fix` | Runs a test with and without the fix, twice each, after you allow it |
+| `check_gate` | Lists what is open, unproven, stale or unexplained, and any weakened tests |
+| `estimate_load` | Does the arithmetic from users to requests, connections and storage, and marks every guess |
+| `get_checklist` | Gives the method to clients without skills |
 
-The 12 audit categories: documentation · error handling · input validation · type
-safety · structured logging · security · naming · magic values · contributor notes ·
-**system design (seams)** · **coupling (seams)** · **portability & defense (seams)**.
+The agent cannot mark its own work as proven, and the gate never says "ready". The design, its trade-offs and the threat model are in
+[docs/architecture.md](docs/architecture.md). What "production" means here, up to very large scale, is in [docs/production.md](docs/production.md).
 
-### Typical results
+## Does it help?
 
-Illustrative single run on a ~40-file TypeScript API service (results vary by codebase):
+Measured on 2026-12-24 by attacking the code each run left behind. The project below was written by an independent agent that never saw this skill: a
+file-sharing service with 24 planted defects and 7 traps. Averages per run:
 
-| Category | Found | Auto-fixed |
-|---|---|---|
-| Missing docs on public symbols | 63 | 63 |
-| Silent catches / swallowed errors | 11 | 9 |
-| Unvalidated API boundaries | 7 | 7 |
-| `any` types / missing return types | 48 | 44 |
-| `console.log` → structured logger | 92 | 92 |
-| Hardcoded secrets / SQLi / XSS | 5 | 4 (1 flagged for human) |
-| Magic values extracted | 31 | 31 |
-| Seams without design notes | 6 | 6 |
+| | No skill | v1 | v3 skill | v3 skill + server |
+|---|---|---|---|---|
+| **Sonnet 5.6** (2 runs each): checks passed, of 31 | 31.0 | 30.0 | 30.5 | 30.5 |
+| Lines of code added | 653 | 830 | 482 | **454** |
+| Fixes proven by machine | 0 | 0 | 0 | **26** |
+| Cost at list price, minutes | $1.07, 7 | $0.78, 5 | $0.96, 7 | $1.23, 13 |
+| **Haiku 5.5** (3 runs each): checks passed, of 31 | 30.0 | | 30.0 | 29.0 |
+| Lines of code added | 749 | | 413 | **331** |
+| Fixes proven by machine | 0 | | 0 | **26** |
 
-Hard guarantees regardless of codebase:
+What that says:
 
-- **Zero silent skips** — a missing linter or test runner becomes a report finding, never an excuse.
-- **Zero functionality changes** — risky fixes are flagged for humans, not auto-applied.
-- **Every seam documented** — the 8-question design note (load, volume, concurrency, latency, backpressure, blast radius, bottleneck, delivery) sits above the code.
-- **Evidence, not claims** — "done" requires the linter, type checker, and tests to have actually run.
+- **It does not find more defects than a current Claude model does with a one-line prompt.** On a second unseen project it scored slightly lower (25.5 against 27.5 of 30),
+  partly because it hands some changes to a human that plain Claude simply makes.
+- **You get about a quarter to a half less code to review** for about the same defects fixed.
+- **You get evidence.** About 26 fixes per run come with a test that a program saw fail without the fix.
+- The server roughly doubles the time.
 
----
+Few runs, small projects, one agent. All numbers, limits and the harness are in [evals/](evals/README.md).
 
-## Design principles
+## Always-on rules
 
-1. **Single source of truth.** All rule content lives in `rules/`. Adapters are thin
-   pointers or generated mirrors — fix a rule once, all 8 agents inherit it.
-2. **Statement vs seam is the whole game.** Most production-readiness tools apply
-   maximum rigor everywhere and produce ceremony. This skill spends rigor only where
-   code crosses boundaries.
-3. **Definition of done is a gate, not a vibe.** Ran ≠ would run. Missing tooling is
-   reported, never silently skipped.
+[AGENTS.md](AGENTS.md) is a one-page version for everyday coding. Copy it into your project. Keep it short if you edit it: long always-on files
+raise cost without a clear gain ([sources](docs/sources.md)).
 
-## Supported languages
+## Moving from v1
 
-TypeScript · Python · Go · Rust · Java · Kotlin
+- The skill moved to `skills/productionize/`. If you copied the whole repo into a skills folder, delete that copy and install again.
+- The Cursor, Kiro and Antigravity rule files are gone. Those agents read `AGENTS.md`.
+- It no longer approves its own shell commands, adds docblocks to every file, or assumes 10,000 users.
 
 ## Contributing
 
-PRs welcome. Ground rules:
-
-- Rule content changes go in `rules/` — then mirror to `.cursor/rules/*.mdc` (Kiro and
-  the pointer adapters pick changes up automatically).
-- Keep every rule file under 500 lines (Cursor/Claude listing limits).
-- New language support goes in `patterns/standards.md` + `examples/before-after.md`.
-- Test a change by running `/productionize` against a real project in at least one
-  agent before opening the PR.
+- A new rule needs a trigger, a fix, and a source or a failing eval. Say what it replaces.
+- Run `npm test` in `mcp/`, and show eval numbers from before and after a change to the skill.
 
 ## License
 
