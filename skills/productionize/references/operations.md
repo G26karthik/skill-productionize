@@ -40,8 +40,8 @@ For code that gets deployed (T2 and T3). Do not add any of this to a library or 
 
 - CI runs the tests, linter and type checker, and fails when they fail. Extend the pipeline that
   exists. If there is none, propose the smallest one for the host the repo is on.
-- If the project ships a container: small base image pinned by digest, non-root user, a
-  `.dockerignore`, no secrets in layers. If it does not ship one, do not add one.
+- If the project ships a container: small base image pinned by digest, non-root user, an
+  ignore file for the build, no secrets in layers. If it does not ship one, do not add one.
 - Risky new behaviour goes behind a flag that is off by default, and has a tested way back.
 
 ## For humans, not for you

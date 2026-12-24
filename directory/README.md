@@ -9,7 +9,7 @@ Ask Claude in your own words, or call the skill with a folder:
 
 - "Audit this project for production, change nothing."
 - "Get this ready for real users."
-- `/productionize src/api`
+- "Harden the src/api folder."
 
 Commit your work first, so that you can review the result as one diff. Your normal permission prompts apply.
 
@@ -28,12 +28,12 @@ fixed, and it reports what it left for a human. All numbers and limits are publi
 
 ## Privacy
 
-This plugin is text only: one skill and its reference pages. It contains no programs, hooks or servers, collects nothing and sends nothing.
+This plugin is text only: one skill and its reference pages. It contains no programs and no servers, collects nothing and sends nothing.
 
 ## The edition with a server
 
-The source repository also has an edition with a local MCP server that proves each fix by machine, by running its test with and without the change. That
-server runs on your computer, so it is not part of this listing. Install one edition or the other, not both:
+The source repository also has an edition with a local server that proves each fix by machine, by running its test with and without the change. That
+server runs on your computer, so it is not part of this listing. Use one edition or the other, not both:
 https://github.com/G26karthik/skill-productionize
 
 ## License

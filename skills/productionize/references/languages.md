@@ -17,18 +17,18 @@ Traps that pass review. The project's own conventions win over anything here.
 - `urllib` and `requests` have no default timeout.
 - Use `raise X(...) from err` to add context, and `logger.exception` in the outermost handler.
 - `except Exception: pass` hides bugs. Catch the error you expect.
-- `assert` disappears under `-O`. Do not use it for validation.
-- Use `Decimal` or integer cents for money, and `datetime.now(UTC)` for time.
-- Compare secrets with `hmac.compare_digest`. Pass `subprocess` a list, without `shell=True`.
+- `assert` disappears in optimised mode. Do not use it for validation.
+- Use `Decimal` or integer cents for money, and `datetime` values that carry `UTC` for time.
+- Compare secrets with `hmac.compare_digest`. Pass `subprocess` a list, not a string for the shell.
 - In `asyncio`, keep a reference to each task or use `TaskGroup`, and never swallow `CancelledError`.
 
 ## Go
 
 - The zero `http.Client` and `http.Server` have no timeouts. Set `Timeout` and `ReadHeaderTimeout`.
 - Pass `ctx` through, and use the `Context` form of database calls.
-- Wrap with `%w`, and test with `errors.Is` or `errors.As`.
+- Wrap with `%w`, and test with `Is` or `As` from the `errors` package.
 - Check `rows.Err()` after the loop. Check the error from `Close` on files you wrote.
-- Every goroutine has a way to end. Run tests with `-race`.
+- Every goroutine has a way to end. Run tests with the race detector on.
 
 ## Rust
 

@@ -1,12 +1,12 @@
-# LLM features and agents
+# LLM features
 
-For code that calls a model, runs an agent loop, or serves tools over MCP. Treat model output as
+For code that calls a model, lets a model pick tools in a loop, or serves tools over MCP. Treat model output as
 input from a stranger who read your prompt.
 
 ## Limits
 
 - Cap steps, tokens or cost, and wall time for each run. Check before the next call, and share the
-  budget with sub-agents. An alert is not a cap.
+  budget with every run it starts. An alert is not a cap.
 - When a cap is reached, stop with a clear result and hand over to a person if there is one.
 
 ## Tools and permissions

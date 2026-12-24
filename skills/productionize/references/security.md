@@ -11,7 +11,7 @@ Apply an item only where the code has the problem.
 
 ## Input
 
-- SQL uses parameters. Shell commands use an argument list. HTML output is encoded for where it
+- SQL uses parameters. Programs are started with a list of arguments, never one joined string. HTML output is encoded for where it
   lands: element, attribute, URL or script.
 - File paths: resolve the full path, then check that it is inside the allowed directory by path
   component (`is_relative_to`, `path.relative`). A plain prefix check lets `/data-private` pass
@@ -44,16 +44,15 @@ Apply an item only where the code has the problem.
 
 ## Dependencies and CI
 
-- Commit the lockfile, and have CI install exactly that (`npm ci`, `uv sync --locked`).
+- Commit the lockfile, and have CI use exactly those versions and fail when the lockfile is out of date.
 - Before adding a package, check its registry page, source repository and age. Models invent
   package names, and attackers register them.
-- Prefer a package manager setting that waits a few days before taking new releases.
-- Workflows: `permissions: contents: read` at the top, third-party actions pinned to a full commit
+- Wait a few days before taking a new release, unless it fixes a hole you are exposed to.
+- Workflows: read-only permissions at the top, third-party actions pinned to a full commit
   SHA, no `pull_request_target` job that checks out the pull request's code, no shared cache in
   release jobs. If you cannot look up the right SHA, list it for a human. Never guess one.
-- Publish with short-lived OIDC credentials. Provenance shows where a package was built, not that
+- Publish with a short-lived OIDC identity, not a stored key. Provenance shows where a package was built, not that
   it is safe.
-- No step hides a failure (`|| true`, `continue-on-error`).
+- No step hides a failure or lets the job carry on after one.
 
-If they are installed, run the project's scanners: `gitleaks`, `semgrep`, `osv-scanner`, `npm audit`,
-`pip-audit`, `govulncheck`, `zizmor`. Ask before you install one.
+If the project has scanners for secrets, code, dependencies or workflows, run them. Ask before you add one.
