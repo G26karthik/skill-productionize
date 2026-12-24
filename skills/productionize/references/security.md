@@ -20,7 +20,7 @@ Apply an item only where the code has the problem.
   and after each redirect.
 - Values with a fixed set (status, role, sort column) are checked against that set, even when
   the sender is trusted or the message is signed.
-- Never unpickle, `eval` or load unsafe YAML from outside.
+- Never unpickle, evaluate as code or load unsafe YAML from outside.
 
 ## Webhooks and tokens
 

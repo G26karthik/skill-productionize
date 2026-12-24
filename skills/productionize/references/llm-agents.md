@@ -24,7 +24,7 @@ input from a stranger who read your prompt.
 - Keep untrusted text (user messages, web pages, documents, tool results) out of the system
   prompt. Pass it as user or tool content.
 - Parse output against a schema and accept only known tool names. Handle refusal, truncation and
-  malformed replies. Never pass output to a shell, SQL, `eval` or raw HTML.
+  malformed replies. Never pass output to a shell, SQL, a code evaluator or raw HTML.
 - A failed tool returns an error the model and the user can see, never an empty success.
 
 ## Running it
