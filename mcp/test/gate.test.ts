@@ -133,9 +133,10 @@ test("a hostile repository cannot run programs or reach outside through read-onl
   const mark = join(root, "..", "pwned");
   const evil = `"${process.execPath.replaceAll("\\", "/")}" -e "require('fs').writeFileSync('${mark.replaceAll("\\", "/")}','')"`;
   for (const key of ["core.fsmonitor", "filter.evil.clean", "filter.evil.smudge", "diff.evil.textconv", "diff.external"]) execFileSync("git", ["config", key, evil], { cwd: root });
-  mkdirSync(join(root, "hooks"));
-  put(root, { "a.py": "x = 2\n", "hooks/post-index-change": `#!/bin/sh\n${evil}\n`, "git.exe": "not a program", git: "#!/bin/sh\n" });
   execFileSync("git", ["config", "core.hooksPath", "hooks"], { cwd: root });
+  mkdirSync(join(root, "hooks"));
+  // From here on, a plain "git" may start the planted file on Windows. The server must not.
+  put(root, { "a.py": "x = 2\n", "hooks/post-index-change": `#!/bin/sh\n${evil}\n`, "git.exe": "not a program", git: "#!/bin/sh\n" });
   const path = process.env.PATH;
   process.env.PATH = root + (process.platform === "win32" ? ";" : ":") + path;
   t.after(() => (process.env.PATH = path));
