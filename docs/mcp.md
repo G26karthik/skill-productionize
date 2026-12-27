@@ -62,7 +62,8 @@ folder to start again.
 | PHP | PHPUnit | yes |
 | Ruby | RSpec, Minitest | yes |
 
-The project's packages must be installed first. A test runs from the folder of its own package, the way its test command would. `node:test` runs through `tsx` when the project's scripts do. For any other language, the skill still works: the agent runs the test itself
+The project's packages must be installed first. A test is started from the top of the project. If it does not pass there with the fix, it is started from the folder of its own
+package, and through `tsx` when the project's scripts use it. For any other language, the skill still works: the agent runs the test itself
 and the fix is recorded as unproven.
 
 ## In CI
@@ -99,7 +100,7 @@ unless a proof rests on that test. Changed files that are too large to scan are 
 the project's packages first, and leave it off where that code can reach secrets, as with `pull_request_target`.
 
 **A red check** says what it wants. If a line is not judged yet, fix it, or let your agent record a decision with `record_finding` and commit `.productionize/`. If the
-checker is wrong, that decision is `dismissed`, with the reason. A person can always merge anyway.
+checker is wrong, that decision is `dismissed`, with the reason. A dismissed finding of high or critical severity stays red until a person merges it anyway.
 
 Anywhere else, run the command in your project:
 

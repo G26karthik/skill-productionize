@@ -172,6 +172,14 @@ test("tests that were gutted or switched off are reported", (t) => {
   assert.deepEqual(checkGate(root, repo, ledger).weakened_checks.map((w) => w.split(":")[0]).sort(), ["a.test.mjs", "b.test.mjs", "c.test.mjs", "test_d.py"]);
 });
 
+test("an option called skip in ordinary code is not a skipped test", (t) => {
+  const root = project(t, { "a.js": "x();\n" });
+  const { begin, ledger, repo } = tools(root);
+  begin();
+  put(root, { "a.js": "x();\nexport const q = useQuery(Q, { skip: true });\n" });
+  assert.deepEqual(checkGate(root, repo, ledger).weakened_checks, []);
+});
+
 test("source in folders called env or build is scanned, build output is not", (t) => {
   const code = "r = requests.get(u)\n";
   const js = "await fetch(url);\n";

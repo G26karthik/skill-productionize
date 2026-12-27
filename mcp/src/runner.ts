@@ -65,7 +65,8 @@ if pytest:
                 with open(path, encoding="utf-8", errors="replace") as f: configured = configured or name.endswith("pytest.ini") or "pytest" in f.read()
         folder = os.path.dirname(folder)
     # With settings, pytest finds the right folder by itself, and paths in them count from there.
-    pytest.main(["-q", "-p", "no:cacheprovider", *([] if configured else ["--rootdir", base]), test], plugins=[Collect()])
+    where = ["--rootdir", root] if base == root else ["--confcutdir", root] + ([] if configured else ["--rootdir", base])
+    pytest.main(["-q", "-p", "no:cacheprovider", *where, test], plugins=[Collect()])
 else:
     import unittest
     class Collect(unittest.TextTestResult):
@@ -124,7 +125,7 @@ export function runnerFor(root: string, git: Git, testFile: string): Runner {
   if (rel.endsWith(".py")) {
     const exe = pythonFor(root, git, rel);
     const base = packageOf(root, rel, (dir) => ["pyproject.toml", "pytest.ini", "setup.py", "setup.cfg", "tox.ini", "requirements.txt"].some((name) => existsSync(join(dir, name))));
-    return {
+    const from = (base: string): Runner => ({
       exe, label: `${exe} (pytest if installed, otherwise unittest)`,
       async run(copy, test, names, scratch, timeoutMs, signal) {
         const driver = join(scratch, "driver.py");
@@ -133,7 +134,8 @@ export function runnerFor(root: string, git: Git, testFile: string): Runner {
         const done = await execute(exe, [driver, copy, join(copy, test), out, JSON.stringify(names), root, base], join(copy, base), scratch, timeoutMs, signal);
         return { ...done, tests: readTests(out) };
       },
-    };
+    });
+    return { ...from(""), others: base ? [from(base)] : [] };
   }
   if (/\.[cm]?[jt]s$/.test(rel) && /["']node:test["']/.test(readFileSync(full, "utf8"))) {
     const exe = /^node(\.exe)?$/i.test(basename(process.execPath)) ? process.execPath : findProgram(root, "node");
@@ -149,19 +151,20 @@ export function runnerFor(root: string, git: Git, testFile: string): Runner {
     const base = packageOf(root, rel, (dir) => scripts(dir) !== undefined);
     // tsx loads TypeScript that plain Node cannot, such as an import of "./cart.js" that means cart.ts.
     const usesTsx = [base, ""].some((dir) => /\btsx\b/.test(Object.values(scripts(join(root, dir)) ?? {}).join(" "))) && [...above(rel)].some((dir) => existsSync(join(root, dir, "node_modules/tsx")));
-    return {
+    const from = (base: string, tsx: boolean): Runner => ({
       exe, label: `${exe} (node:test)`,
       async run(copy, test, names, scratch, timeoutMs, signal) {
         const reporter = join(scratch, "reporter.mjs");
         const out = join(scratch, `result-${count++}.json`);
         writeFileSync(reporter, NODE_REPORTER);
-        const flags = [...(usesTsx ? ["--import=tsx"] : []), `--test-reporter=${pathToFileURL(reporter).href}`, `--test-reporter-destination=${out}`];
+        const flags = [...(tsx ? ["--import=tsx"] : []), `--test-reporter=${pathToFileURL(reporter).href}`, `--test-reporter-destination=${out}`];
         // Node matches against the names of a test and its parents, joined by spaces.
         for (const name of names ?? []) flags.push(`--test-name-pattern=${name.replaceAll(" > ", " ").replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&")}$`);
         const done = await execute(exe, [...flags, join(copy, test)], join(copy, base), scratch, timeoutMs, signal);
         return { ...done, tests: readTests(out) };
       },
-    };
+    });
+    return { ...from("", false), others: [...(usesTsx ? [from(base, true)] : []), ...(base ? [from(base, false)] : []), ...(usesTsx && base ? [from("", true)] : [])] };
   }
   const runner = adapterFor(root, rel, readFileSync(full, "utf8"));
   if (runner) return runner;

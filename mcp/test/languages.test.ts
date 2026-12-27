@@ -148,6 +148,24 @@ test("Jest and Vitest use the settings at the top of a workspace", async (t) => 
   }, body, "packages/a/cart.test.ts");
 });
 
+test("Jest and Vitest use a package's own folder when its tests run there", async (t) => {
+  const own = { "packages/a/package.json": '{"name":"a","scripts":{"test":"x"}}', "packages/a/src/cart.js": "exports.total = (items) => items[0];\n" };
+  const body = 'const { total } = require("./cart");\ntest("adds", () => expect(total([1, 2])).toBe(3));\n';
+  for (const [settings, head] of [
+    [{ "jest.config.js": 'module.exports = { roots: ["<rootDir>/src"] };\n', "src/x.js": "" }, ""],
+    [{ "vite.config.mjs": 'export default { test: { include: ["src/**/*.test.js"] } };\n' }, 'import { expect, test } from "vitest";\nimport { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);\n'],
+  ] as const) {
+    const dir = project(t, { ".gitignore": "node_modules\n", "package.json": "{}", ...own, ...settings });
+    linkModules(dir);
+    const { begin, ledger, prove } = tools(dir);
+    begin();
+    ledger.save(finding({ files: ["packages/a/src/cart.js"] }));
+    put(dir, { "packages/a/src/cart.js": "exports.total = (items) => items.reduce((a, b) => a + b, 0);\n", "packages/a/src/cart.test.js": head + body });
+    const [result] = await prove("packages/a/src/cart.test.js", "adds");
+    assert.equal(result!.result, "proven", result!.detail);
+  }
+});
+
 test("node:test runs through tsx when the project does", (t) =>
   workspace(t, { "package.json": "{}", "packages/a/package.json": '{"name":"a","type":"module","scripts":{"test":"tsx --test test/*.test.ts"}}' },
     'import assert from "node:assert";\nimport { test } from "node:test";\nimport { total } from "../src/cart.js";\ntest("adds", () => assert.equal(total([1, 2]), 3));\n', "packages/a/test/cart.test.ts"));

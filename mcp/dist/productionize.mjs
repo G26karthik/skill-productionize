@@ -37665,7 +37665,8 @@ function recordCandidates(ledger, result) {
 // src/gate.ts
 var STATES = ["proven", "settled_by_scan", "unproven", "stale_proof", "open", "unjudged", "needs_human", "dismissed"];
 var MAX_COMPARED = 5 * 1024 * 1024;
-var SUPPRESSION = /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo|only)\b|\b(?:skip|todo):\s*true\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
+var SUPPRESSION = /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo|only)\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
+var SKIPPED = /\b(?:skip|todo):\s*true\b/;
 var ASSERTION = /\b[aA]ssert\w*\b|\bt\.(?:Error|Fatal)f?\(|\.Should\(|\bmust_\w+|\bexpect\s*\(|\brequire\.\w+\(/g;
 function judge(finding, live, root) {
   const { proof, status } = finding;
@@ -37778,7 +37779,7 @@ function checkGate(root, git, ledger) {
       const after = now.toString("utf8");
       const old = new Set(before2.split(/\r?\n/).map((line) => line.trim()));
       after.split(/\r?\n/).forEach((line, index) => {
-        if (SUPPRESSION.test(line) && !old.has(line.trim())) weakened.push(`${rel}:${index + 1}: new skip or suppression`);
+        if ((SUPPRESSION.test(line) || isTest(rel) && SKIPPED.test(line)) && !old.has(line.trim())) weakened.push(`${rel}:${index + 1}: new skip or suppression`);
       });
       const count = (text2) => mask(text2, languageOf(rel)).bare.match(ASSERTION)?.length ?? 0;
       const lost = isTest(rel) ? count(before2) - count(after) : 0;
@@ -37858,7 +37859,7 @@ function summary(gate) {
   return [
     "## Productionize: " + gate.gate,
     ...list("Blocks:", gate.blockers),
-    ...gate.counts.unjudged ? ["", "To clear a line that is not judged yet: fix it, or let your agent record a decision with the productionize server and commit `.productionize/`. A person can merge anyway."] : [],
+    ...gate.counts.unjudged ? ["", "To clear a line that is not judged yet: fix it, or let your agent record a decision with the productionize server and commit `.productionize/`. A person can merge anyway, and has to when a serious finding is dismissed or has no proof."] : [],
     ...list("Worth knowing:", gate.gaps),
     "",
     evidenceTable(gate),
@@ -38124,7 +38125,8 @@ function judge2(name, fixed, reverted) {
   }
 }
 async function proveFixes(options) {
-  const { root, git, ledger, runner, claims, signal } = options;
+  const { root, git, ledger, claims, signal } = options;
+  let { runner } = options;
   const test = fileInside(root, options.testFile).rel;
   const files = git.files().filter((rel) => !rel.startsWith(".productionize/"));
   if (files.length > MAX_FILES2) throw new UserError(`The project has more than ${MAX_FILES2} files, too many to copy. Record the finding as fixed_unproven.`);
@@ -38216,8 +38218,20 @@ async function proveFixes(options) {
     const fixedCopy = copyTree(root, files, temp, "fixed");
     links.push(...fixedCopy.links);
     const began = Date.now();
-    const whole = await once(fixedCopy.dir, null, options.timeoutMs, "Ran the test file with the fix");
-    const limit = Math.min(options.timeoutMs, Math.max(1e4, 4 * (Date.now() - began)));
+    let whole = await once(fixedCopy.dir, null, options.timeoutMs, "Ran the test file with the fix");
+    let took = Date.now() - began;
+    let best = options.runner;
+    const works = (run) => pending.filter((claim2) => ["passed", "skipped"].includes(combine(named(run, claim2.test_name)))).length;
+    for (const other of options.runner.others ?? []) {
+      if (whole.timed_out || works(whole) === pending.length) break;
+      runner = other;
+      const start2 = Date.now();
+      total++;
+      const run = await once(fixedCopy.dir, null, options.timeoutMs, "Started the test file in another way");
+      if (works(run) > works(whole)) [whole, took, best] = [run, Date.now() - start2, other];
+    }
+    runner = best;
+    const limit = Math.min(options.timeoutMs, Math.max(1e4, 4 * took));
     const names = whole.tests.map((t) => t.name);
     const fullNames = /* @__PURE__ */ new Map();
     for (const { test_name } of pending) {
@@ -38328,27 +38342,28 @@ function jsRunner(root, rel, text2) {
   const bin = useVitest ? vitest : jest;
   if (!bin) return null;
   const exe = /^node(\.exe)?$/i.test(basename2(process.execPath)) ? process.execPath : program(root, "node");
-  const names = useVitest ? /^vite(?:st)?\.config\.\w+$/ : /^jest\.config\.\w+$/;
-  const settings = [...above(rel)].find((dir) => readdirSync4(join6(root, dir)).some((name) => names.test(name)) || !useVitest && readJson(join6(root, dir, "package.json"))?.jest !== void 0);
-  const base = settings ?? nearest(root, rel, "package.json") ?? "";
+  const config2 = useVitest ? /^vite(?:st)?\.config\.\w+$/ : /^jest\.config\.\w+$/;
+  const settings = [...above(rel)].find((dir) => readdirSync4(join6(root, dir)).some((name) => config2.test(name)) || !useVitest && readJson(join6(root, dir, "package.json"))?.jest !== void 0);
+  const folder = nearest(root, rel, "package.json") ?? "";
   let count = 0;
-  return {
+  const from = (base) => ({
     exe,
     label: exe + (useVitest ? " (Vitest)" : " (Jest)"),
-    async run(copy, test, names2, scratch, timeoutMs, signal) {
+    async run(copy, test, names, scratch, timeoutMs, signal) {
       const out = join6(scratch, "js-" + count++ + ".json");
       const file2 = posix2.relative(base, test);
       const args = useVitest ? ["run", file2, "--reporter=json", "--outputFile=" + out] : ["--runTestsByPath", file2, "--json", "--outputFile=" + out, "--ci", "--coverage=false", "--watchman=false", "--cacheDirectory=" + join6(scratch, "jest-cache")];
-      if (names2) args.push("--testNamePattern=^(" + names2.map((name) => name.split(" > ").map(quote).join("( > | )")).join("|") + ")$");
+      if (names) args.push("--testNamePattern=^(" + names.map((name) => name.split(" > ").map(quote).join("( > | )")).join("|") + ")$");
       const done = await execute(exe, [join6(copy, bin), ...args], join6(copy, base), scratch, timeoutMs, signal);
       const tests = (readJson(out)?.testResults ?? []).flatMap((suite) => suite.assertionResults.map((t) => ({
         name: [...t.ancestorTitles, t.title].filter(Boolean).join(" > "),
         outcome: t.status === "passed" || t.status === "failed" ? t.status : "skipped",
         assertion: (t.failureDetails ?? []).some((d) => d?.matcherResult) || (t.failureMessages ?? []).some((m) => /^(?:\w*AssertionError\b|Error: expect\(|assert(?:\.\w+)?\(|TestingLibraryElementError\b)/.test(m))
       })));
-      return { ...done, tests: names2 ? tests.filter((t) => names2.includes(t.name)) : tests };
+      return { ...done, tests: names ? tests.filter((t) => names.includes(t.name)) : tests };
     }
-  };
+  });
+  return { ...from(folder), others: settings !== void 0 && settings !== folder ? [from(settings)] : [] };
 }
 function goRunner(root, rel, text2) {
   const base = nearest(root, rel, "go.mod");
@@ -38747,7 +38762,8 @@ if pytest:
                 with open(path, encoding="utf-8", errors="replace") as f: configured = configured or name.endswith("pytest.ini") or "pytest" in f.read()
         folder = os.path.dirname(folder)
     # With settings, pytest finds the right folder by itself, and paths in them count from there.
-    pytest.main(["-q", "-p", "no:cacheprovider", *([] if configured else ["--rootdir", base]), test], plugins=[Collect()])
+    where = ["--rootdir", root] if base == root else ["--confcutdir", root] + ([] if configured else ["--rootdir", base])
+    pytest.main(["-q", "-p", "no:cacheprovider", *where, test], plugins=[Collect()])
 else:
     import unittest
     class Collect(unittest.TextTestResult):
@@ -38800,17 +38816,18 @@ function runnerFor(root, git, testFile) {
   if (rel.endsWith(".py")) {
     const exe = pythonFor(root, git, rel);
     const base = packageOf(root, rel, (dir) => ["pyproject.toml", "pytest.ini", "setup.py", "setup.cfg", "tox.ini", "requirements.txt"].some((name) => existsSync3(join7(dir, name))));
-    return {
+    const from = (base2) => ({
       exe,
       label: `${exe} (pytest if installed, otherwise unittest)`,
       async run(copy, test, names, scratch, timeoutMs, signal) {
         const driver = join7(scratch, "driver.py");
         const out = join7(scratch, `result-${count++}.json`);
         writeFileSync4(driver, PYTHON_DRIVER);
-        const done = await execute(exe, [driver, copy, join7(copy, test), out, JSON.stringify(names), root, base], join7(copy, base), scratch, timeoutMs, signal);
+        const done = await execute(exe, [driver, copy, join7(copy, test), out, JSON.stringify(names), root, base2], join7(copy, base2), scratch, timeoutMs, signal);
         return { ...done, tests: readTests(out) };
       }
-    };
+    });
+    return { ...from(""), others: base ? [from(base)] : [] };
   }
   if (/\.[cm]?[jt]s$/.test(rel) && /["']node:test["']/.test(readFileSync6(full, "utf8"))) {
     const exe = /^node(\.exe)?$/i.test(basename3(process.execPath)) ? process.execPath : findProgram(root, "node");
@@ -38825,19 +38842,20 @@ function runnerFor(root, git, testFile) {
     };
     const base = packageOf(root, rel, (dir) => scripts(dir) !== void 0);
     const usesTsx = [base, ""].some((dir) => /\btsx\b/.test(Object.values(scripts(join7(root, dir)) ?? {}).join(" "))) && [...above(rel)].some((dir) => existsSync3(join7(root, dir, "node_modules/tsx")));
-    return {
+    const from = (base2, tsx) => ({
       exe,
       label: `${exe} (node:test)`,
       async run(copy, test, names, scratch, timeoutMs, signal) {
         const reporter = join7(scratch, "reporter.mjs");
         const out = join7(scratch, `result-${count++}.json`);
         writeFileSync4(reporter, NODE_REPORTER);
-        const flags = [...usesTsx ? ["--import=tsx"] : [], `--test-reporter=${pathToFileURL(reporter).href}`, `--test-reporter-destination=${out}`];
+        const flags = [...tsx ? ["--import=tsx"] : [], `--test-reporter=${pathToFileURL(reporter).href}`, `--test-reporter-destination=${out}`];
         for (const name of names ?? []) flags.push(`--test-name-pattern=${name.replaceAll(" > ", " ").replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&")}$`);
-        const done = await execute(exe, [...flags, join7(copy, test)], join7(copy, base), scratch, timeoutMs, signal);
+        const done = await execute(exe, [...flags, join7(copy, test)], join7(copy, base2), scratch, timeoutMs, signal);
         return { ...done, tests: readTests(out) };
       }
-    };
+    });
+    return { ...from("", false), others: [...usesTsx ? [from(base, true)] : [], ...base ? [from(base, false)] : [], ...usesTsx && base ? [from("", true)] : []] };
   }
   const runner = adapterFor(root, rel, readFileSync6(full, "utf8"));
   if (runner) return runner;

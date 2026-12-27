@@ -161,7 +161,8 @@ function judge(name: string, fixed: TestRun[], reverted: TestRun[]): { result: P
  * A change in the result can then only come from the fix.
  */
 export async function proveFixes(options: ProveOptions): Promise<{ results: ClaimResult[]; parts: Parts | null }> {
-  const { root, git, ledger, runner, claims, signal } = options;
+  const { root, git, ledger, claims, signal } = options;
+  let { runner } = options;
   const test = fileInside(root, options.testFile).rel;
   const files = git.files().filter((rel) => !rel.startsWith(".productionize/"));
   if (files.length > MAX_FILES) throw new UserError(`The project has more than ${MAX_FILES} files, too many to copy. Record the finding as fixed_unproven.`);
@@ -263,9 +264,21 @@ export async function proveFixes(options: ProveOptions): Promise<{ results: Clai
     const fixedCopy = copyTree(root, files, temp, "fixed");
     links.push(...fixedCopy.links);
     const began = Date.now();
-    const whole = await once(fixedCopy.dir, null, options.timeoutMs, "Ran the test file with the fix");
+    let whole = await once(fixedCopy.dir, null, options.timeoutMs, "Ran the test file with the fix");
+    let took = Date.now() - began;
+    let best = options.runner;
+    const works = (run: TestRun) => pending.filter((claim) => ["passed", "skipped"].includes(combine(named(run, claim.test_name)))).length;
+    for (const other of options.runner.others ?? []) {
+      if (whole.timed_out || works(whole) === pending.length) break;
+      runner = other;
+      const start = Date.now();
+      total++;
+      const run = await once(fixedCopy.dir, null, options.timeoutMs, "Started the test file in another way");
+      if (works(run) > works(whole)) [whole, took, best] = [run, Date.now() - start, other];
+    }
+    runner = best;
     // A run that hangs without the fix should cost seconds, so the limit follows the time it really takes.
-    const limit = Math.min(options.timeoutMs, Math.max(10_000, 4 * (Date.now() - began)));
+    const limit = Math.min(options.timeoutMs, Math.max(10_000, 4 * took));
     const names = whole.tests.map((t) => t.name);
     // Test tools select by the full name, and a claim may give only its end.
     const fullNames = new Map<string, string[]>();

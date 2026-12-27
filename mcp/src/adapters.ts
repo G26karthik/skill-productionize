@@ -51,13 +51,13 @@ function jsRunner(root: string, rel: string, text: string): Runner | null {
   const bin = useVitest ? vitest : jest;
   if (!bin) return null;
   const exe = /^node(\.exe)?$/i.test(basename(process.execPath)) ? process.execPath : program(root, "node");
-  // The settings of a workspace often sit at its top, and so does the command that runs its tests.
-  const names = useVitest ? /^vite(?:st)?\.config\.\w+$/ : /^jest\.config\.\w+$/;
+  // The settings of a workspace often sit at its top, and its tests are then started from there.
+  const config = useVitest ? /^vite(?:st)?\.config\.\w+$/ : /^jest\.config\.\w+$/;
   const settings = [...above(rel)].find((dir) =>
-    readdirSync(join(root, dir)).some((name) => names.test(name)) || (!useVitest && readJson(join(root, dir, "package.json"))?.jest !== undefined));
-  const base = settings ?? nearest(root, rel, "package.json") ?? "";
+    readdirSync(join(root, dir)).some((name) => config.test(name)) || (!useVitest && readJson(join(root, dir, "package.json"))?.jest !== undefined));
+  const folder = nearest(root, rel, "package.json") ?? "";
   let count = 0;
-  return {
+  const from = (base: string): Runner => ({
     exe, label: exe + (useVitest ? " (Vitest)" : " (Jest)"),
     async run(copy, test, names, scratch, timeoutMs, signal) {
       const out = join(scratch, "js-" + count++ + ".json");
@@ -79,7 +79,8 @@ function jsRunner(root: string, rel: string, text: string): Runner | null {
       // With a name pattern, both tools list every other test as skipped.
       return { ...done, tests: names ? tests.filter((t) => names.includes(t.name)) : tests };
     },
-  };
+  });
+  return { ...from(folder), others: settings !== undefined && settings !== folder ? [from(settings)] : [] };
 }
 
 // ---- Go ----

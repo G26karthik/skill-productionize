@@ -20,6 +20,11 @@ export interface Runner {
   label: string;
   /** Runs the file, or only the named tests in it. */
   run(copy: string, test: string, names: string[] | null, scratch: string, timeoutMs: number, signal?: AbortSignal): Promise<TestRun>;
+  /**
+   * Other ways to start the same file, such as from the folder of its package. Where a test expects to be started
+   * cannot be read from the files, so these are tried when it does not pass the first way.
+   */
+  others?: Runner[];
 }
 
 /** A command that every test run is put behind. Set once at the start, by the user and never by the project or the model. */

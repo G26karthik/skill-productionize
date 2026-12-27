@@ -45,7 +45,9 @@ export interface Gate {
 
 const MAX_COMPARED = 5 * 1024 * 1024;
 const SUPPRESSION =
-  /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo|only)\b|\b(?:skip|todo):\s*true\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
+  /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo|only)\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
+/** Options of a test. In other code, the same words mean something else. */
+const SKIPPED = /\b(?:skip|todo):\s*true\b/;
 const ASSERTION = /\b[aA]ssert\w*\b|\bt\.(?:Error|Fatal)f?\(|\.Should\(|\bmust_\w+|\bexpect\s*\(|\brequire\.\w+\(/g;
 
 function judge(finding: Finding, live: Set<string>, root: string): [State, string] {
@@ -173,7 +175,7 @@ export function checkGate(root: string, git: Git | null, ledger: Ledger): Gate {
       const after = now.toString("utf8");
       const old = new Set(before.split(/\r?\n/).map((line) => line.trim()));
       after.split(/\r?\n/).forEach((line, index) => {
-        if (SUPPRESSION.test(line) && !old.has(line.trim())) weakened.push(`${rel}:${index + 1}: new skip or suppression`);
+        if ((SUPPRESSION.test(line) || (isTest(rel) && SKIPPED.test(line))) && !old.has(line.trim())) weakened.push(`${rel}:${index + 1}: new skip or suppression`);
       });
       // An assertion in a comment or a string checks nothing.
       const count = (text: string) => mask(text, languageOf(rel)).bare.match(ASSERTION)?.length ?? 0;
