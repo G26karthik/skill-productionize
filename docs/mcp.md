@@ -57,8 +57,8 @@ folder to start again.
 | Python | pytest, unittest | yes |
 | Go | `go test` | yes |
 | Rust | `cargo test` | yes |
-| Java, Kotlin | JUnit through Maven or Gradle | yes |
-| C# | `dotnet test` with xUnit, NUnit or MSTest | yes |
+| Java, Kotlin | JUnit through Maven or Gradle (tested with Java) | yes |
+| C# | `dotnet test` with xUnit (NUnit and MSTest are supported but not tested here) | yes |
 | PHP | PHPUnit | yes |
 | Ruby | RSpec, Minitest | yes |
 
