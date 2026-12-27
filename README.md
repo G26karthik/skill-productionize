@@ -5,7 +5,8 @@
 
 Makes existing code safe to run for real users. An agent skill finds and fixes the defects that cause outages, data loss,
 breaches and silent errors. An MCP server then **proves each fix by machine**: it runs the test on two copies of your project,
-with and without the fix, and accepts it only if the test fails in one and passes in the other.
+with and without the fix, and accepts it only if the test fails in one and passes in the other. It then takes the fix apart and names
+changed lines that no test needs. Works for JavaScript, TypeScript, Python, Go, Rust, Java, Kotlin, C#, PHP and Ruby ([test tools](docs/mcp.md#languages)).
 
 It also knows when to stop. Every edit has to serve a finding with a named trigger and a bad outcome, so a healthy file stays
 untouched and a small CLI does not get a service's machinery.

@@ -1,14 +1,14 @@
 /** Just enough parsing for the rules: comments and strings blanked out, offsets unchanged. */
 
-export type Language = "py" | "js" | "go" | "jvm" | "sql" | "yaml" | "other";
+export type Language = "py" | "js" | "go" | "jvm" | "rs" | "cs" | "rb" | "php" | "sql" | "yaml" | "other";
 
 export function languageOf(path: string): Language {
   const ext = /\.(\w+)$/.exec(path)?.[1]?.toLowerCase() ?? "";
   if (ext === "py") return "py";
   if (["js", "mjs", "cjs", "jsx", "ts", "mts", "cts", "tsx"].includes(ext)) return "js";
   if (ext === "go") return "go";
-  if (["java", "kt", "kts", "scala"].includes(ext)) return "jvm";
-  if (ext === "sql") return "sql";
+  if (["java", "kt", "kts", "scala", "groovy"].includes(ext)) return "jvm";
+  if (["rs", "cs", "rb", "php", "sql"].includes(ext)) return ext as Language;
   if (["yml", "yaml"].includes(ext)) return "yaml";
   return "other";
 }
@@ -44,21 +44,38 @@ export function mask(text: string, language: Language): Masked {
     }
     return text.length;
   };
-  const cLike = language === "js" || language === "go" || language === "jvm";
+  const cLike = ["js", "go", "jvm", "rs", "cs", "php"].includes(language);
+  const hash = language === "py" || language === "rb" || language === "php" || language === "yaml";
 
+  // Everything between two of these characters is plain code, so whole stretches can be copied at once.
+  const special = /["'`#/-]|r(?=#*")/g;
   while (i < text.length) {
+    special.lastIndex = i;
+    const next = special.exec(text)?.index ?? text.length;
+    if (next > i) {
+      put(next, true, true);
+      continue;
+    }
     const char = text[i]!;
     const lineEnd = () => (text.indexOf("\n", i) === -1 ? text.length : text.indexOf("\n", i));
     if (cLike && text.startsWith("//", i)) put(lineEnd(), false, false);
     else if ((cLike || language === "sql") && text.startsWith("/*", i)) put(until("*/", i + 2), false, false);
     else if (language === "sql" && text.startsWith("--", i)) put(lineEnd(), false, false);
-    else if ((language === "py" || language === "yaml") && char === "#" && (language === "py" || i === 0 || /\s/.test(text[i - 1]!))) put(lineEnd(), false, false);
+    else if (hash && char === "#" && !(language === "php" && text[i + 1] === "[") && (language !== "yaml" || i === 0 || /\s/.test(text[i - 1]!))) put(lineEnd(), false, false);
     else if (language === "py" && (text.startsWith('"""', i) || text.startsWith("'''", i))) {
       const docstring = /(^|[:\n])\s*$/.test(code.slice(-200)) || code.trim() === "";
       put(closeQuote(text.slice(i, i + 3), i + 3, true), !docstring, false);
+    } else if (language === "rs" && /^r#*"/.test(text.slice(i, i + 12)) && !/\w/.test(text[i - 1] ?? "")) {
+      const marks = /^r(#*)/.exec(text.slice(i, i + 12))![1]!;
+      put(until('"' + marks, i + marks.length + 2), true, false);
+    } else if (language === "rs" && char === "'" && !/^'(?:\\[^\n]{1,9}?|[^\\\n])'/.test(text.slice(i, i + 13))) {
+      put(i + 1, true, true); // a lifetime, not a character
     } else if (language !== "yaml" && language !== "other" && (char === '"' || char === "'" || (char === "`" && cLike))) {
-      const holdsCode = (char === "`" && language === "js") || (language === "py" && /[fF][rR]?$/.test(code.slice(-2)));
-      put(closeQuote(char, i + 1, char === "`"), true, holdsCode);
+      const end = closeQuote(char, i + 1, char === "`" || language === "rs" || language === "php" || language === "rb");
+      const holdsCode =
+        (char === "`" && language === "js") || (language === "py" && /[fF][rR]?$/.test(code.slice(-2))) || (language === "cs" && /\$@?$/.test(code.slice(-2))) ||
+        (char === '"' && ((language === "rb" && text.slice(i, end).includes("#{")) || (language === "php" && text.slice(i, end).includes("$"))));
+      put(end, true, holdsCode);
     } else if (language === "js" && char === "/" && /(^|[(,=:[!&|?{};\n]|return)\s*$/.test(bare.slice(-40))) {
       // A regular expression literal, whose quotes must not open a string.
       const end = /^\/(?:\\.|\[(?:\\.|[^\]\n])*\]|[^/\n\\[])+\//.exec(text.slice(i, i + 1000));

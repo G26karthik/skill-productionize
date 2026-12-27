@@ -17,6 +17,8 @@ const proofSchema = z.object({
   test_hash: z.string(),
   /** Hash of each fixed file when the proof ran. Null means the fix deleted it. */
   files: z.record(z.string(), z.string().nullable()),
+  /** Changed lines that the tests of this proof do not need, as path:first-last. */
+  untested: z.array(z.string()).optional(),
   at: z.string(),
 });
 export type Proof = z.infer<typeof proofSchema>;
@@ -62,6 +64,13 @@ export function hashFile(root: string, rel: string): string | null {
 /** True while the test and the fixed files are the ones the proof ran with. */
 export const isFresh = (root: string, proof: Proof) =>
   hashFile(root, proof.test_file) === proof.test_hash && Object.entries(proof.files).every(([rel, hash]) => hashFile(root, rel) === hash);
+
+/** Changed lines that no current proof needs. Says nothing about a file with a proof that was never taken apart. */
+export function untestedLines(root: string, findings: Finding[]): string[] {
+  const proofs = findings.flatMap(({ proof }) => (proof?.result === "proven" && isFresh(root, proof) ? [proof] : []));
+  const lines = new Set(proofs.flatMap((proof) => proof.untested ?? []));
+  return [...lines].filter((where) => proofs.every((proof) => !Object.hasOwn(proof.files, where.slice(0, where.lastIndexOf(":"))) || proof.untested?.includes(where))).sort();
+}
 
 /**
  * One small file per finding, so that two branches rarely conflict and any session can carry on.

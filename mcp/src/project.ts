@@ -39,20 +39,20 @@ export function fileInside(root: string, path: string): { rel: string; full: str
 }
 
 /** Finds a program on PATH. Never one inside the project, which a repository could have planted. */
-export function findProgram(root: string, ...names: string[]): string | null {
-  const suffixes = process.platform === "win32" ? [".exe"] : [""];
+export const findProgram = (root: string, ...names: string[]) => findOnPath(root, ...names.map((name) => (process.platform === "win32" ? name + ".exe" : name)));
+
+export function findOnPath(root: string, ...names: string[]): string | null {
   for (const name of names) {
     for (const dir of (process.env.PATH ?? "").split(delimiter)) {
       if (!isAbsolute(dir)) continue;
-      for (const suffix of suffixes) {
-        try {
-          const full = realpathSync.native(join(dir, name + suffix));
-          const stat = lstatSync(full);
-          // Windows ships a zero-byte "python.exe" that opens the Store.
-          if (stat.isFile() && stat.size > 0 && !isInside(root, full)) return full;
-        } catch {
-          // not in this folder
-        }
+      try {
+        const path = join(dir, name);
+        const full = realpathSync.native(path);
+        const stat = lstatSync(full);
+        // Windows ships a zero-byte "python.exe" that opens the Store. Rust's "cargo" is a link that works only under its own name.
+        if (stat.isFile() && stat.size > 0 && !isInside(root, full) && !isInside(root, path)) return path;
+      } catch {
+        // not in this folder
       }
     }
   }
@@ -65,7 +65,7 @@ const NOT_SOURCE = new Set([
 ]);
 export const isSource = (rel: string) => !rel.split("/").some((part) => NOT_SOURCE.has(part));
 export const isTest = (rel: string) =>
-  /(^|\/)(tests?|__tests__|spec|testdata|fixtures)\//.test(rel) || /(^|\/)(test_[^/]*|[^/]*(_test|\.test|\.spec|Test|Tests))\.\w+$/.test(rel);
+  /(^|\/)(tests?|__tests__|spec|testdata|fixtures|[\w.]+\.(Unit|Integration)?Tests?)\//.test(rel) || /(^|\/)(test_[^/]*|[^/]*(_test|_spec|\.test|\.spec|Test|Tests)|tests)\.\w+$/.test(rel);
 
 /** Lists files when there is no git. Links are not followed. */
 export function walk(root: string, limit: number): string[] {

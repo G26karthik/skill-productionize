@@ -39,7 +39,8 @@ export function tools(root: string) {
   const repo = Git.open(root)!;
   const ledger = new Ledger(root);
   const begin = () => ledger.start(repo, repo.files());
-  const prove = async (testFile: string, claims: Claim[] | string, timeoutMs = 60_000) =>
+  const proveAll = async (testFile: string, claims: Claim[] | string, timeoutMs = 60_000) =>
     proveFixes({ root, git: repo, ledger, runner: runnerFor(root, repo, testFile), testFile, timeoutMs, claims: typeof claims === "string" ? [{ finding_id: "total-is-wrong", test_name: claims }] : claims });
-  return { repo, ledger, begin, prove };
+  const prove = async (...args: Parameters<typeof proveAll>) => (await proveAll(...args)).results;
+  return { repo, ledger, begin, prove, proveAll };
 }

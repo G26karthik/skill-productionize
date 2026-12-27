@@ -1,15 +1,19 @@
-import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Git } from "./git.ts";
-import { hashFile, hashOf, isFresh, type Ledger, type Proof } from "./ledger.ts";
+import { hashFile, hashOf, isFresh, type Ledger, type Proof, untestedLines } from "./ledger.ts";
 import { fileInside, isTest, UserError } from "./project.ts";
-import { type Runner, type TestOutcome, type TestRun } from "./runner.ts";
+import { codePieces, without } from "./pieces.ts";
+import type { Runner, TestOutcome, TestRun } from "./process.ts";
 
 const MAX_FILES = 20_000;
 const MAX_BYTES = 500 * 1024 * 1024;
 /** After this long, a call answers with what it has. The rest can go in the next call. */
 const MAX_CALL_MS = 10 * 60 * 1000;
+/** Limits for trying the parts of a fix one at a time. */
+const MAX_PARTS = 20;
+const MAX_PARTS_MS = 90 * 1000;
 
 export interface Claim {
   finding_id: string;
@@ -18,6 +22,13 @@ export interface Claim {
 export interface ClaimResult extends Claim {
   result: Proof["result"];
   detail: string;
+}
+/** What happened when the parts of the proven fixes were taken out one at a time. */
+export interface Parts {
+  tried: number;
+  total: number;
+  /** Changed lines that no proven test of this call needs, as path:first-last. */
+  untested: string[];
 }
 export interface ProveOptions {
   root: string;
@@ -37,26 +48,52 @@ export interface ProveOptions {
 function copyTree(root: string, files: string[], parent: string, name: string): { dir: string; links: string[] } {
   const dir = join(parent, name);
   const links: string[] = [];
+  const link = (from: string, to: string) => {
+    symlinkSync(from, to, "junction");
+    links.push(to);
+  };
+  const now = new Date();
   mkdirSync(dir);
   for (const rel of files) {
     if (!lstatSync(join(root, rel), { throwIfNoEntry: false })?.isFile()) continue;
     mkdirSync(dirname(join(dir, rel)), { recursive: true });
     copyFileSync(join(root, rel), join(dir, rel));
+    utimesSync(join(dir, rel), now, now); // Windows copies the old time, and build tools would then reuse old results
   }
   for (const manifest of ["package.json", ...files.filter((rel) => rel.endsWith("/package.json"))]) {
     const modules = join(dirname(join(root, manifest)), "node_modules");
-    const link = join(dirname(join(dir, manifest)), "node_modules");
-    if (!lstatSync(modules, { throwIfNoEntry: false })?.isDirectory() || lstatSync(link, { throwIfNoEntry: false })) continue;
-    symlinkSync(modules, link, "junction");
-    links.push(link);
+    const target = join(dirname(join(dir, manifest)), "node_modules");
+    if (!statSync(modules, { throwIfNoEntry: false })?.isDirectory() || lstatSync(target, { throwIfNoEntry: false })) continue;
+    link(realpathSync.native(modules), target);
+  }
+  for (const manifest of files.filter((rel) => /(^|\/)composer\.json$/.test(rel))) {
+    const vendor = join(dirname(join(root, manifest)), "vendor");
+    const target = join(dirname(join(dir, manifest)), "vendor");
+    if (!lstatSync(join(vendor, "autoload.php"), { throwIfNoEntry: false }) || lstatSync(target, { throwIfNoEntry: false })) continue;
+    // Composer's loader finds the project from its own place, so it has to be a copy. The packages can be links.
+    mkdirSync(target);
+    for (const entry of readdirSync(vendor, { withFileTypes: true })) {
+      const from = join(vendor, entry.name);
+      if (entry.isDirectory() && entry.name !== "composer" && entry.name !== "bin") link(from, join(target, entry.name));
+      else cpSync(from, join(target, entry.name), { recursive: true });
+    }
   }
   return { dir, links };
 }
 
 const named = (run: TestRun, name: string) => {
   const exact = run.tests.filter((t) => t.name === name);
-  return exact.length > 0 ? exact : run.tests.filter((t) => t.name.endsWith("." + name) || t.name.endsWith(" > " + name));
+  return exact.length > 0 ? exact : run.tests.filter((t) => [".", " > ", "::"].some((mark) => t.name.endsWith(mark + name)));
 };
+
+const readIf = (path: string) => (lstatSync(path, { throwIfNoEntry: false }) ? readFileSync(path) : null);
+
+/** True when a fix adds a question like "am I in a test?". Such code can pass the proof and still be broken in production. */
+function knowsItIsTested(before: Buffer | null, after: Buffer | null): boolean {
+  const asks = /PYTEST_CURRENT_TEST|JEST_WORKER_ID|\bVITEST\b|NODE_TEST_CONTEXT|\btesting\.Testing\(\)|\bcfg!\(test\)|\b(?:NODE|RAILS|RACK|APP)_ENV["'\])]*\s*[!=]==?\s*["']test/g;
+  const count = (bytes: Buffer | null) => bytes?.toString("utf8").match(asks)?.length ?? 0;
+  return count(after) > count(before);
+}
 
 /** One result for a test that may report several times (parameters, subtests). */
 function combine(tests: TestOutcome[]): "missing" | "skipped" | "passed" | "asserted" | "crashed" {
@@ -91,7 +128,7 @@ function judge(name: string, fixed: TestRun[], reverted: TestRun[]): { result: P
  * Runs the test on two copies of the working tree that differ only in the finding's files.
  * A change in the result can then only come from the fix.
  */
-export async function proveFixes(options: ProveOptions): Promise<ClaimResult[]> {
+export async function proveFixes(options: ProveOptions): Promise<{ results: ClaimResult[]; parts: Parts | null }> {
   const { root, git, ledger, runner, claims, signal } = options;
   const test = fileInside(root, options.testFile).rel;
   const files = git.files().filter((rel) => !rel.startsWith(".productionize/"));
@@ -119,6 +156,9 @@ export async function proveFixes(options: ProveOptions): Promise<ClaimResult[]> 
       const original = ledger.original(git, start, tree, rel);
       return (original ? hashOf(original) : null) !== hashFile(root, rel);
     });
+    if (changed.length === 0 && finding.files.includes(test)) {
+      throw new UserError(`The test is in the same file as the fix (${test}), so the fix cannot be taken out without the test. Move the tests to a file of their own. In Rust, write "mod tests;" in the source file and put the tests in tests.rs beside it.`);
+    }
     if (changed.length === 0) {
       throw new UserError(`No file of finding ${finding.id} has changed since the start (${finding.files.join(", ")}). Fix it first, or use record_finding to list the files the fix changed.`);
     }
@@ -127,13 +167,13 @@ export async function proveFixes(options: ProveOptions): Promise<ClaimResult[]> 
     groups.get(key)!.claims.push(claim);
   }
 
-  if (groups.size === 0) return results;
+  if (groups.size === 0) return { results, parts: null };
 
   const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "productionize-")));
   const scratch = join(temp, "scratch");
   mkdirSync(scratch);
   const links: string[] = [];
-  const total = 2 + groups.size * 2;
+  let total = 2 + groups.size * 2;
   let done = 0;
   const once = async (dir: string, names: string[] | null, limit: number, what: string) => {
     if (signal?.aborted) throw new UserError("Cancelled.");
@@ -143,6 +183,45 @@ export async function proveFixes(options: ProveOptions): Promise<ClaimResult[]> 
   };
   const pending = [...groups.values()].flatMap((group) => group.claims);
 
+  /** Takes the changed parts out one at a time. A part that no proven test misses is a part nobody has tested. */
+  const tryParts = async (fixedDir: string, namesOf: Map<string, string[]>, limit: number, began: number): Promise<Parts | null> => {
+    const wins = pending.filter((claim) => results.some((r) => r.result === "proven" && r.finding_id === claim.finding_id && r.test_name === claim.test_name));
+    if (wins.length === 0) return null;
+    const paths = [...new Set([...groups.values()].filter((group) => group.claims.some((claim) => wins.includes(claim))).flatMap((group) => group.fixFiles))];
+    const text = (bytes: Buffer) => bytes.toString("utf8").replaceAll("\r\n", "\n");
+    const todo = paths.flatMap((rel) => {
+      const before = ledger.original(git, start, tree, rel);
+      const after = readIf(join(fixedDir, rel));
+      if (!before || !after) return []; // a whole file that is new or gone
+      const { lines, pieces } = codePieces(rel, text(before), text(after));
+      return pieces.map((piece) => ({ rel, lines, piece }));
+    });
+    const mayUntil = Math.min(began + MAX_CALL_MS, Date.now() + MAX_PARTS_MS);
+    const unmissed: { rel: string; where: string }[] = [];
+    let tried = 0;
+    if (todo.length > 1) {
+      const wanted = [...new Set(wins.flatMap((claim) => namesOf.get(claim.test_name)!))];
+      const copy = copyTree(root, files, temp, "parts");
+      links.push(...copy.links);
+      total += Math.min(todo.length, MAX_PARTS);
+      for (const { rel, lines, piece } of todo.slice(0, MAX_PARTS)) {
+        if (Date.now() > mayUntil) break;
+        writeFileSync(join(copy.dir, rel), without(lines, piece));
+        const run = await once(copy.dir, wanted, limit, "Ran the tests without one part of the fix");
+        writeFileSync(join(copy.dir, rel), lines.join("\n"));
+        tried++;
+        if (wins.every((claim) => combine(named(run, claim.test_name)) === "passed")) {
+          unmissed.push({ rel, where: piece.to > piece.from + 1 ? `${rel}:${piece.from + 1}-${piece.to}` : `${rel}:${piece.from + 1}` });
+        }
+      }
+    } else tried = todo.length; // the run without the fix has already shown it
+    for (const id of new Set(wins.map((claim) => claim.finding_id))) {
+      const finding = ledger.get(id);
+      if (finding.proof) ledger.save({ ...finding, proof: { ...finding.proof, untested: unmissed.filter(({ rel }) => Object.hasOwn(finding.proof!.files, rel)).map(({ where }) => where) } });
+    }
+    return { tried, total: todo.length, untested: untestedLines(root, ledger.all()).filter((where) => paths.includes(where.slice(0, where.lastIndexOf(":")))) };
+  };
+
   try {
     const fixedCopy = copyTree(root, files, temp, "fixed");
     links.push(...fixedCopy.links);
@@ -151,15 +230,19 @@ export async function proveFixes(options: ProveOptions): Promise<ClaimResult[]> 
     // A run that hangs without the fix should cost seconds, so the limit follows the time it really takes.
     const limit = Math.min(options.timeoutMs, Math.max(10_000, 4 * (Date.now() - began)));
     const names = whole.tests.map((t) => t.name);
+    // Test tools select by the full name, and a claim may give only its end.
+    const fullNames = new Map<string, string[]>();
     for (const { test_name } of pending) {
-      const matches = new Set(named(whole, test_name).map((t) => t.name.replace(/\[.*\]$/, "")));
+      const found = [...new Set(named(whole, test_name).map((t) => t.name))];
+      const matches = new Set(found.map((name) => name.replace(/\[.*\]$/, "")));
+      fullNames.set(test_name, found.length > 0 ? found : [test_name]);
       if (matches.size === 1 || (matches.size === 0 && whole.timed_out)) continue;
       const listed = names.length > 0 ? ` Tests found: ${names.slice(0, 40).join("; ")}` : ` No test ran. End of the output: ${whole.tail.slice(-800)}`;
       throw new UserError(`${matches.size === 0 ? "No test is" : "More than one test is"} called "${test_name}" in ${test}.${listed}`);
     }
 
     const fixed = [whole];
-    if (!whole.timed_out) fixed.push(await once(fixedCopy.dir, [...new Set(pending.map((c) => c.test_name))], limit, "Ran the named tests with the fix again"));
+    if (!whole.timed_out) fixed.push(await once(fixedCopy.dir, [...new Set([...fullNames.values()].flat())], limit, "Ran the named tests with the fix again"));
 
     let index = 0;
     for (const group of groups.values()) {
@@ -176,17 +259,19 @@ export async function proveFixes(options: ProveOptions): Promise<ClaimResult[]> 
           writeFileSync(join(copy.dir, rel), original);
         } else rmSync(join(copy.dir, rel), { force: true });
       }
-      const wanted = [...new Set(group.claims.map((claim) => claim.test_name))];
+      const wanted = [...new Set(group.claims.flatMap((claim) => fullNames.get(claim.test_name)!))];
       const shared: TestRun[] = [];
       for (let i = 0; i < 2 && !shared[0]?.timed_out; i++) shared.push(await once(copy.dir, wanted, limit, "Ran the named tests without the fix"));
       for (const claim of group.claims) {
         let reverted = shared;
-        // One test that hangs hides the ones after it, so give those a run of their own.
-        if (shared[0]!.timed_out && wanted.length > 1) {
+        // One test that hangs or ends the process hides the ones after it, so give those a run of their own.
+        if (wanted.length > 1 && (shared[0]!.timed_out || named(shared[0]!, claim.test_name).length === 0)) {
           reverted = [];
-          for (let i = 0; i < 2 && !reverted[0]?.timed_out; i++) reverted.push(await once(copy.dir, [claim.test_name], limit, "Ran one test without the fix"));
+          for (let i = 0; i < 2 && !reverted[0]?.timed_out; i++) reverted.push(await once(copy.dir, fullNames.get(claim.test_name)!, limit, "Ran one test without the fix"));
         }
-        const verdict = judge(claim.test_name, fixed, reverted);
+        let verdict = judge(claim.test_name, fixed, reverted);
+        const asks = verdict.result === "proven" && group.fixFiles.find((rel) => knowsItIsTested(ledger.original(git, start, tree, rel), readIf(join(fixedCopy.dir, rel))));
+        if (asks) verdict = { result: "weak", detail: `The fix in ${asks} asks whether it runs inside a test, so the test does not show what happens in production.` };
         results.push({ ...claim, ...verdict });
         const finding = ledger.get(claim.finding_id);
         // A second, weaker claim does not take away a proof that still holds. A forced rerun trusts
@@ -203,7 +288,7 @@ export async function proveFixes(options: ProveOptions): Promise<ClaimResult[]> 
         });
       }
     }
-    return results;
+    return { results, parts: await tryParts(fixedCopy.dir, fullNames, limit, began) };
   } finally {
     // Remove the links themselves first, so that nothing can delete the real packages through them.
     for (const link of links) unlinkSync(link);

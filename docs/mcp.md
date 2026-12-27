@@ -40,7 +40,7 @@ Ask for what you want: "make this service production ready", or "audit this and 
 1. `scan_repo` saves the starting point and lists places to read.
 2. The agent reads the code and saves its findings with `record_finding`.
 3. It fixes them and writes tests.
-4. `prove_fix` asks you once whether it may run the project's tests, then runs them with and without each fix.
+4. `prove_fix` asks you once whether it may run the project's tests, then runs them with and without each fix. It also names changed lines that no test needs.
 5. `check_gate` lists what is open, unproven or unexplained, and returns the evidence table for the report.
 
 If your client cannot show the question in step 4, add `--allow-run` to the arguments, but only for projects whose code
@@ -48,6 +48,22 @@ you would run anyway.
 
 Findings are saved in `.productionize/findings/`. Commit them if you want the next person or agent to carry on. Delete the
 folder to start again.
+
+## Languages
+
+| | Proofs with | Scan |
+|---|---|---|
+| JavaScript, TypeScript | `node:test`, Jest, Vitest | yes |
+| Python | pytest, unittest | yes |
+| Go | `go test` | yes |
+| Rust | `cargo test` | yes |
+| Java, Kotlin | JUnit through Maven or Gradle (tested with Java) | yes |
+| C# | `dotnet test` with xUnit (NUnit and MSTest are supported but not tested here) | yes |
+| PHP | PHPUnit | yes |
+| Ruby | RSpec, Minitest | yes |
+
+The project's packages must be installed first. For any other language, the skill still works: the agent runs the test itself
+and the fix is recorded as unproven.
 
 ## In CI
 
@@ -65,7 +81,7 @@ environment: it runs their tests.
 
 1. Set the version in `mcp/package.json`, `mcp/manifest.json`, `plugin.json`, `.claude-plugin/plugin.json` and `SKILL.md`.
 2. Run `npm test` in `mcp/` and commit, including `mcp/dist`.
-3. Push a tag such as `v3.0.0`. The release workflow tests again, creates the GitHub release with `productionize.mcpb`, and
+3. Push a tag such as `v3.1.0`. The release workflow tests again, creates the GitHub release with `productionize.mcpb`, and
    publishes to the [MCP Registry](https://modelcontextprotocol.io/registry/quickstart.md). It logs in with GitHub's short-lived identity, so there is
    no token to store.
 

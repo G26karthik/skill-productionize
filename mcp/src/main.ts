@@ -66,7 +66,7 @@ async function main(): Promise<number | undefined> {
       const byTest = Map.groupBy(ledger.all().filter((f) => f.status !== "dismissed" && f.proof?.result === "proven"), (f) => f.proof!.test_file);
       for (const [testFile, findings] of byTest) {
         const claims = findings.map((f) => ({ finding_id: f.id, test_name: f.proof!.test_name }));
-        for (const r of await proveFixes({ root, git, ledger, runner: runnerFor(root, git, testFile), testFile, claims, timeoutMs: 120_000, force: true })) console.error(`${r.finding_id}: ${r.result}. ${r.detail}`);
+        for (const r of (await proveFixes({ root, git, ledger, runner: runnerFor(root, git, testFile), testFile, claims, timeoutMs: 120_000, force: true })).results) console.error(`${r.finding_id}: ${r.result}. ${r.detail}`);
       }
     }
     const gate = checkGate(root, git, ledger);
