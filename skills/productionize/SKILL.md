@@ -3,7 +3,7 @@ name: productionize
 description: Makes existing code safe to run for real users, from a small CLI to a service at very large scale. Finds defects that cause outages, data loss, breaches or silent errors, fixes the ones that are safe to fix, proves each fix by running it, and reports what still needs a human. Use when asked to productionize, harden or launch-check a codebase, or for a production readiness review. Not for new features or restyling.
 license: MIT
 metadata:
-  version: "3.2.1"
+  version: "3.3.0"
 ---
 
 # productionize
