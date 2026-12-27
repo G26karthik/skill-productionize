@@ -33,6 +33,7 @@ jobs:
       # The Linux image has every other language that prove_fix supports.
       - if: runner.os == 'Linux'
         run: |
+          pip install pytest==8.3.4
           sudo gem install rspec --version 3.13.1 --no-document
           sudo apt-get install --yes --quiet bubblewrap
           sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0

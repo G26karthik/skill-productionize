@@ -161,3 +161,31 @@ test("paths and links cannot leave the project", (t) => {
   symlinkSync(join(root, "..", "secret"), join(root, ".productionize"), "junction");
   assert.throws(() => new Ledger(root).save(finding()), /normal folder/);
 });
+
+test("tests that were gutted or switched off are reported", (t) => {
+  const js = "test('a', () => {\n  assert.equal(f(), 1);\n});\n";
+  const py = "def test_a():\n    assert f() == 1\n";
+  const root = project(t, { "a.test.mjs": js, "b.test.mjs": js, "c.test.mjs": js, "test_d.py": py });
+  const { begin, ledger, repo } = tools(root);
+  begin();
+  put(root, { "a.test.mjs": js.replace("assert", "// assert"), "b.test.mjs": js.replace("test(", "test.only("), "c.test.mjs": js.replace("'a', ", "'a', { skip: true }, "), "test_d.py": 'def test_a():\n    x = """\n    assert f() == 1\n    """\n' });
+  assert.deepEqual(checkGate(root, repo, ledger).weakened_checks.map((w) => w.split(":")[0]).sort(), ["a.test.mjs", "b.test.mjs", "c.test.mjs", "test_d.py"]);
+});
+
+test("source in folders called env or build is scanned, build output is not", (t) => {
+  const code = "r = requests.get(u)\n";
+  const js = "await fetch(url);\n";
+  const files = { "src/env/config.py": code, "src/commands/build/index.js": js, "src/ABTest.js": js, "build/out.js": js, "src/node_modules/x.js": js, "src/CartTest.java": "HttpClient.newHttpClient();", "env/lib/x.py": code };
+  const root = project(t, files);
+  assert.deepEqual(scan(root, Git.open(root)).candidates.map((c) => c.file).sort(), ["src/ABTest.js", "src/commands/build/index.js", "src/env/config.py"]);
+});
+
+test("a Python environment that came with the repository is not run", (t) => {
+  const inside = process.platform === "win32" ? "Scripts/python.exe" : "bin/python";
+  const root = project(t, { "api/test_a.py": "", ["api/.VENV/" + inside]: "x" });
+  put(root, { ["api/.venv/" + inside]: "x" });
+  assert.ok(!runnerFor(root, Git.open(root)!, "api/test_a.py").exe.startsWith(root));
+  const own = project(t, { "api/test_a.py": "", ".gitignore": ".venv\n" });
+  put(own, { ["api/.venv/" + inside]: "x" });
+  assert.equal(runnerFor(own, Git.open(own)!, "api/test_a.py").exe, join(own, "api/.venv", inside), "the user's own is used, also below the top");
+});

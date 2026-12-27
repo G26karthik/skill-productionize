@@ -4,6 +4,7 @@ import { type Git, sameAsBlob } from "./git.ts";
 import { type Finding, hashOf, isFresh, type Ledger, untestedLines } from "./ledger.ts";
 import { isSource, isTest } from "./project.ts";
 import { languageOf, ruleById } from "./rules.ts";
+import { mask } from "./source.ts";
 import { candidateIds, listFiles, scan } from "./scan.ts";
 
 export const STATES = ["proven", "settled_by_scan", "unproven", "stale_proof", "open", "unjudged", "needs_human", "dismissed"] as const;
@@ -44,7 +45,7 @@ export interface Gate {
 
 const MAX_COMPARED = 5 * 1024 * 1024;
 const SUPPRESSION =
-  /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo)\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
+  /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo|only)\b|\b(?:skip|todo):\s*true\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
 const ASSERTION = /\b[aA]ssert\w*\b|\bt\.(?:Error|Fatal)f?\(|\.Should\(|\bmust_\w+|\bexpect\s*\(|\brequire\.\w+\(/g;
 
 function judge(finding: Finding, live: Set<string>, root: string): [State, string] {
@@ -66,6 +67,15 @@ function judge(finding: Finding, live: Set<string>, root: string): [State, strin
 
 const recordPath = (id: string) => `.productionize/findings/${id}.json`;
 
+/** Files that a commit does not have, or has with other content. */
+export function changedFiles(root: string, files: string[], tree: Map<string, string>): string[] {
+  return files.filter((rel) => {
+    const stat = lstatSync(join(root, rel), { throwIfNoEntry: false });
+    const blob = tree.get(rel);
+    return stat?.isFile() && (!blob || (stat.size <= MAX_COMPARED && !sameAsBlob(readFileSync(join(root, rel)), blob)));
+  });
+}
+
 /** True when the base branch already has this finding, word for word. It was looked at when it was merged. */
 export function isCarried(root: string, tree: Map<string, string>, id: string): boolean {
   const blob = tree.get(recordPath(id));
@@ -85,17 +95,23 @@ export function checkGate(root: string, git: Git | null, ledger: Ledger): Gate {
   const baseTree = git && ledger.base ? git.tree(ledger.base) : undefined;
   const renames = baseTree ? git!.renames(ledger.base!) : new Map<string, string>();
   const files = listFiles(root, git);
-  const changed = baseTree && new Set(files.filter((rel) => {
-    const stat = lstatSync(join(root, rel), { throwIfNoEntry: false });
-    const blob = baseTree.get(rel);
-    return stat?.isFile() && (!blob || (stat.size <= MAX_COMPARED && !sameAsBlob(readFileSync(join(root, rel)), blob)));
-  }));
+  const changed = baseTree && new Set(changedFiles(root, files, baseTree));
   const current = scan(root, git, "", changed);
   const live = new Set(current.matches.keys());
   // A file that was not read cannot show that a pattern is gone.
   const unseen = new Set(current.unread);
   for (const finding of all) if (finding.files.some((rel) => unseen.has(rel))) live.add(finding.id);
-  const recorded = baseTree ? all.filter((finding) => !isCarried(root, baseTree, finding.id)) : all;
+  const before = new Map<string, Map<string, unknown>>();
+  const wasThere = (rel: string, id: string) => {
+    if (changed && !changed.has(rel)) return true;
+    const blob = baseTree?.get(rel) ?? baseTree?.get(renames.get(rel) ?? "");
+    if (!blob) return false;
+    if (!before.has(rel)) before.set(rel, candidateIds(rel, git!.blob(blob).toString("utf8")));
+    return before.get(rel)!.has(id);
+  };
+  // Committing the findings folder also commits candidates for old code. Those are still not part of the change.
+  const isOld = (finding: Finding) => isCarried(root, baseTree!, finding.id) || (finding.status === "candidate" && wasThere(finding.files[0]!, finding.id));
+  const recorded = baseTree ? all.filter((finding) => !isOld(finding)) : all;
   let existing = all.length - recorded.length;
   const findings = recorded.map((finding): Judged => {
     const [state, note] = judge(finding, live, root);
@@ -105,14 +121,6 @@ export function checkGate(root: string, git: Git | null, ledger: Ledger): Gate {
   const allIds = new Set(all.map((finding) => finding.id));
   // A merged finding says nothing about a defect that comes back, unless a person decided that it is none.
   const known = new Set([...recorded, ...all.filter((finding) => finding.status === "dismissed")].map((finding) => finding.id));
-  const before = new Map<string, Map<string, unknown>>();
-  const wasThere = (rel: string, id: string) => {
-    if (changed && !changed.has(rel)) return true;
-    const blob = baseTree?.get(rel) ?? baseTree?.get(renames.get(rel) ?? "");
-    if (!blob) return false;
-    if (!before.has(rel)) before.set(rel, candidateIds(rel, git!.blob(blob).toString("utf8")));
-    return before.get(rel)!.has(id);
-  };
   for (const { id, title, severity, file, line } of current.candidates) {
     if (known.has(id)) continue;
     if (wasThere(file, id)) existing += allIds.has(id) ? 0 : 1;
@@ -167,8 +175,10 @@ export function checkGate(root: string, git: Git | null, ledger: Ledger): Gate {
       after.split(/\r?\n/).forEach((line, index) => {
         if (SUPPRESSION.test(line) && !old.has(line.trim())) weakened.push(`${rel}:${index + 1}: new skip or suppression`);
       });
-      const lost = (before.match(ASSERTION)?.length ?? 0) - (after.match(ASSERTION)?.length ?? 0);
-      if (isTest(rel) && lost > 0) weakened.push(`${rel}: ${lost} fewer assertions`);
+      // An assertion in a comment or a string checks nothing.
+      const count = (text: string) => mask(text, languageOf(rel)).bare.match(ASSERTION)?.length ?? 0;
+      const lost = isTest(rel) ? count(before) - count(after) : 0;
+      if (lost > 0) weakened.push(`${rel}: ${lost} fewer assertions`);
     }
   }
 
@@ -201,11 +211,13 @@ export function checkGate(root: string, git: Git | null, ledger: Ledger): Gate {
   };
 }
 
-/** The evidence section for PRODUCTION_CHANGES.md. */
-export function evidenceTable(gate: Gate): string {
+/** The evidence section for PRODUCTION_CHANGES.md. What nobody judged yet comes last. */
+export function evidenceTable(gate: Gate, limit = Infinity): string {
   const cell = (text: string) => text.replace(/\s+/g, " ").replaceAll("|", "\\|");
-  const rows = gate.findings.map((f) => `| ${f.id} | ${f.severity} | ${cell(f.files.join(", "))} | ${f.state.replaceAll("_", " ")} | ${cell(f.note)} |`);
+  const shown = [...gate.findings.filter((f) => f.state !== "unjudged"), ...gate.findings.filter((f) => f.state === "unjudged")];
+  const rows = shown.slice(0, limit).map((f) => `| ${f.id} | ${f.severity} | ${cell(f.files.join(", "))} | ${f.state.replaceAll("_", " ")} | ${cell(f.note)} |`);
+  const more = shown.length > limit ? ["", `${shown.length - limit} more findings are not shown.`] : [];
   const older = gate.existing > 0 ? ["", `${gate.existing} finding(s) and candidate(s) were there before this change and are not judged here.`] : [];
-  const untested = gate.untested_lines.length > 0 ? ["", `Changed lines that no proof needs: ${gate.untested_lines.slice(0, 20).join(", ")}${gate.untested_lines.length > 20 ? ` and ${gate.untested_lines.length - 20} more` : ""}.`] : [];
-  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows, ...older, ...untested].join("\n");
+  const untested = gate.untested_lines.length > 0 ? ["", `Changed lines that no proof needs: ${cell(gate.untested_lines.slice(0, 20).join(", "))}${gate.untested_lines.length > 20 ? ` and ${gate.untested_lines.length - 20} more` : ""}.`] : [];
+  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows, ...more, ...older, ...untested].join("\n");
 }

@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
-import { adapterFor } from "./adapters.ts";
+import { above, adapterFor } from "./adapters.ts";
 import type { Git } from "./git.ts";
 import { execute, type Runner, type TestOutcome } from "./process.ts";
 import { fileInside, findProgram, UserError } from "./project.ts";
@@ -28,9 +28,11 @@ import importlib.util, json, os, sys
 root, test, out = sys.argv[1:4]
 wanted = json.loads(sys.argv[4])
 origin = os.path.normcase(sys.argv[5])
+base = os.path.normpath(os.path.join(root, sys.argv[6])) # the package that the test belongs to
 # An editable install puts folders of the original project on the path. The copy has to come first.
 inside = [p[len(origin) + 1:] for p in sys.path if os.path.normcase(p).startswith(origin + os.sep)]
-sys.path[:0] = [root, os.path.dirname(test)] + [p for p in (os.path.join(root, rel) for rel in ["src", *inside]) if os.path.isdir(p)]
+first = [base, os.path.dirname(test), os.path.join(base, "src"), root] + [os.path.join(root, rel) for rel in ["src", *inside]]
+sys.path[:0] = [p for p in dict.fromkeys(first) if os.path.isdir(p)]
 def chosen(name):
     plain = name.split("[")[0]
     return wanted is None or any(n in (name, plain) or name.endswith("." + n) or plain.endswith("." + n) for n in wanted)
@@ -52,9 +54,18 @@ if pytest:
             if report.when != "call" and report.outcome == "passed":
                 return
             error = call.excinfo
+            # An assertion that fails while a fixture is set up says nothing about the test itself.
             add(item.nodeid.split("::", 1)[1].replace("::", "."), report.outcome,
-                error is not None and error.errisinstance((AssertionError, pytest.fail.Exception)))
-    pytest.main(["-q", "-p", "no:cacheprovider", "--rootdir", root, test], plugins=[Collect()])
+                report.when == "call" and error is not None and error.errisinstance((AssertionError, pytest.fail.Exception)))
+    folder, configured = os.path.dirname(test), False
+    while len(folder) >= len(root) and not configured:
+        for name in ("pytest.ini", ".pytest.ini", "pyproject.toml", "tox.ini", "setup.cfg"):
+            path = os.path.join(folder, name)
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8", errors="replace") as f: configured = configured or name.endswith("pytest.ini") or "pytest" in f.read()
+        folder = os.path.dirname(folder)
+    # With settings, pytest finds the right folder by itself, and paths in them count from there.
+    pytest.main(["-q", "-p", "no:cacheprovider", *([] if configured else ["--rootdir", base]), test], plugins=[Collect()])
 else:
     import unittest
     class Collect(unittest.TextTestResult):
@@ -77,6 +88,8 @@ else:
             if isinstance(item, unittest.TestSuite): yield from flat(item)
             else: yield item
     found = [t for t in flat(unittest.defaultTestLoader.loadTestsFromModule(module)) if chosen(t.id().split(".", 1)[1])]
+    if not found and any(name.startswith("test_") and callable(value) for name, value in vars(module).items()):
+        print("This file has tests for pytest, and pytest is not installed for " + sys.executable + ". Install it there, or put the test in a unittest.TestCase.")
     unittest.TextTestRunner(resultclass=Collect).run(unittest.TestSuite(found))
 `;
 
@@ -91,11 +104,14 @@ function readTests(path: string): TestOutcome[] {
   });
 }
 
-function pythonFor(root: string, git: Git): string {
-  for (const venv of [".venv", "venv"]) {
-    const rel = process.platform === "win32" ? `${venv}/Scripts/python.exe` : `${venv}/bin/python`;
+/** The package a test belongs to: the nearest folder above it with such a file. Its own test command would start there. */
+const packageOf = (root: string, rel: string, marks: (dir: string) => boolean) => [...above(rel)].find((dir) => marks(join(root, dir))) ?? "";
+
+function pythonFor(root: string, git: Git, test: string): string {
+  for (const venv of [...above(test)].flatMap((dir) => [posix.join(dir, ".venv"), posix.join(dir, "venv")])) {
+    const python = join(root, venv, process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
     // A virtual environment is made by the user. One that is committed came with the repository.
-    if (lstatSync(join(root, rel), { throwIfNoEntry: false }) && !git.isTracked(rel)) return join(root, rel);
+    if (lstatSync(python, { throwIfNoEntry: false }) && !git.isTracked(venv)) return python;
   }
   const python = findProgram(root, "python3", "python");
   if (!python) throw new UserError("Python was not found on PATH.");
@@ -106,14 +122,15 @@ export function runnerFor(root: string, git: Git, testFile: string): Runner {
   const { rel, full } = fileInside(root, testFile);
   let count = 0;
   if (rel.endsWith(".py")) {
-    const exe = pythonFor(root, git);
+    const exe = pythonFor(root, git, rel);
+    const base = packageOf(root, rel, (dir) => ["pyproject.toml", "pytest.ini", "setup.py", "setup.cfg", "tox.ini", "requirements.txt"].some((name) => existsSync(join(dir, name))));
     return {
       exe, label: `${exe} (pytest if installed, otherwise unittest)`,
       async run(copy, test, names, scratch, timeoutMs, signal) {
         const driver = join(scratch, "driver.py");
         const out = join(scratch, `result-${count++}.json`);
         writeFileSync(driver, PYTHON_DRIVER);
-        const done = await execute(exe, [driver, copy, join(copy, test), out, JSON.stringify(names), root], copy, scratch, timeoutMs, signal);
+        const done = await execute(exe, [driver, copy, join(copy, test), out, JSON.stringify(names), root, base], join(copy, base), scratch, timeoutMs, signal);
         return { ...done, tests: readTests(out) };
       },
     };
@@ -121,16 +138,27 @@ export function runnerFor(root: string, git: Git, testFile: string): Runner {
   if (/\.[cm]?[jt]s$/.test(rel) && /["']node:test["']/.test(readFileSync(full, "utf8"))) {
     const exe = /^node(\.exe)?$/i.test(basename(process.execPath)) ? process.execPath : findProgram(root, "node");
     if (!exe) throw new UserError("node was not found on PATH.");
+    const scripts = (dir: string): Record<string, string> | undefined => {
+      try {
+        const { name, scripts } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+        return scripts ?? (name && {}); // a file that only sets the module type is not a package
+      } catch {
+        return undefined;
+      }
+    };
+    const base = packageOf(root, rel, (dir) => scripts(dir) !== undefined);
+    // tsx loads TypeScript that plain Node cannot, such as an import of "./cart.js" that means cart.ts.
+    const usesTsx = [base, ""].some((dir) => /\btsx\b/.test(Object.values(scripts(join(root, dir)) ?? {}).join(" "))) && [...above(rel)].some((dir) => existsSync(join(root, dir, "node_modules/tsx")));
     return {
       exe, label: `${exe} (node:test)`,
       async run(copy, test, names, scratch, timeoutMs, signal) {
         const reporter = join(scratch, "reporter.mjs");
         const out = join(scratch, `result-${count++}.json`);
         writeFileSync(reporter, NODE_REPORTER);
-        const flags = [`--test-reporter=${pathToFileURL(reporter).href}`, `--test-reporter-destination=${out}`];
+        const flags = [...(usesTsx ? ["--import=tsx"] : []), `--test-reporter=${pathToFileURL(reporter).href}`, `--test-reporter-destination=${out}`];
         // Node matches against the names of a test and its parents, joined by spaces.
         for (const name of names ?? []) flags.push(`--test-name-pattern=${name.replaceAll(" > ", " ").replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&")}$`);
-        const done = await execute(exe, [...flags, join(copy, test)], copy, scratch, timeoutMs, signal);
+        const done = await execute(exe, [...flags, join(copy, test)], join(copy, base), scratch, timeoutMs, signal);
         return { ...done, tests: readTests(out) };
       },
     };

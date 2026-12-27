@@ -7,8 +7,8 @@ var __export = (target, all2) => {
 };
 
 // src/main.ts
-import { appendFileSync, readFileSync as readFileSync7, statSync as statSync2, writeFileSync as writeFileSync5 } from "node:fs";
-import { resolve as resolve2 } from "node:path";
+import { appendFileSync, lstatSync as lstatSync6, mkdirSync as mkdirSync3, readFileSync as readFileSync7, realpathSync as realpathSync4, rmSync as rmSync4, statSync as statSync2, writeFileSync as writeFileSync5 } from "node:fs";
+import { dirname as dirname4, join as join9, resolve as resolve2 } from "node:path";
 import { parseArgs } from "node:util";
 
 // node_modules/@modelcontextprotocol/server/dist/chunk-DW13PfO2.mjs
@@ -36628,7 +36628,7 @@ function toError(value) {
 // package.json
 var package_default = {
   name: "productionize-mcp",
-  version: "3.2.1",
+  version: "3.3.0",
   private: true,
   type: "module",
   license: "MIT",
@@ -36647,6 +36647,7 @@ var package_default = {
     "@types/node": "22.20.8",
     esbuild: "0.28.2",
     jest: "30.5.2",
+    tsx: "4.23.16",
     typescript: "7.1.2",
     vitest: "5.1.2",
     zod: "4.6.7"
@@ -36736,8 +36737,9 @@ var NOT_SOURCE = /* @__PURE__ */ new Set([
   ".gradle",
   ".idea"
 ]);
-var isSource = (rel) => !rel.split("/").some((part) => NOT_SOURCE.has(part));
-var isTest = (rel) => /(^|\/)(tests?|__tests__|spec|testdata|fixtures|[\w.]+\.(Unit|Integration)?Tests?)\//.test(rel) || /(^|\/)(test_[^/]*|[^/]*(_test|_spec|\.test|\.spec|Test|Tests)|tests)\.\w+$/.test(rel);
+var ONLY_AT_TOP = /* @__PURE__ */ new Set(["build", "out", "target", "coverage", "env"]);
+var isSource = (rel) => !rel.split("/").some((part, depth) => NOT_SOURCE.has(part) && !(depth > 0 && ONLY_AT_TOP.has(part)));
+var isTest = (rel) => /(^|\/)(tests?|__tests__|spec|testdata|fixtures|[\w.]+\.(Unit|Integration)?Tests?)\//.test(rel) || /(^|\/)(test_[^/]*|[^/]*(_test|_spec|\.test|\.spec)|tests)\.\w+$|Tests?\.(java|kt|kts|scala|groovy|cs|php|swift)$/.test(rel);
 function walk(root, limit) {
   const files = [];
   const pending = [""];
@@ -36751,6 +36753,7 @@ function walk(root, limit) {
   }
   return files.sort();
 }
+var looksGenerated = (text2) => /[^\n]{4000}/.test(text2);
 function readSource(root, rel, maxBytes = 512 * 1024) {
   let stat;
   const full = join(root, rel);
@@ -36765,7 +36768,7 @@ function readSource(root, rel, maxBytes = 512 * 1024) {
   const bytes = readFileSync(full);
   if (bytes.subarray(0, 8192).includes(0)) return { skipped: "binary" };
   const text2 = bytes.toString("utf8");
-  if (/[^\n]{4000}/.test(text2)) return { skipped: "minified or generated" };
+  if (looksGenerated(text2)) return { skipped: "minified or generated" };
   return { text: text2 };
 }
 
@@ -36823,8 +36826,9 @@ var Git = class _Git {
     const list = this.#run("ls-files", "-z", "--cached", "--others", "--exclude-standard").toString();
     return [...new Set(list.split("\0").filter(Boolean))].sort();
   }
+  /** Whether this file or folder, or anything in it, came with the repository. Ignores case, as Windows and macOS do. */
   isTracked(rel) {
-    return this.#run("ls-files", "-z", "--cached", "--", `:(literal)${rel}`).length > 0;
+    return this.#run("ls-files", "-z", "--cached", "--", `:(icase,literal)${rel}`).length > 0;
   }
   /** Path to blob ID for every regular file in a commit. */
   tree(commit) {
@@ -36874,13 +36878,19 @@ function languageOf(path2) {
 }
 var blank = (text2) => text2.replace(/[^\n]/g, " ");
 function mask(text2, language) {
-  let code = "";
-  let bare = "";
+  const code = [];
+  const bare = [];
+  let codeEnd = "";
+  let bareEnd = "";
+  let started = false;
   let i = 0;
   const put = (end, inCode, inBare) => {
     const part = text2.slice(i, end);
-    code += inCode ? part : blank(part);
-    bare += inBare ? part : blank(part);
+    code.push(inCode ? part : blank(part));
+    bare.push(inBare ? part : blank(part));
+    codeEnd = (codeEnd + code.at(-1).slice(-200)).slice(-200);
+    bareEnd = (bareEnd + bare.at(-1).slice(-40)).slice(-40);
+    started ||= inCode && /\S/.test(part);
     i = end;
   };
   const until = (needle, from) => {
@@ -36912,7 +36922,7 @@ function mask(text2, language) {
     else if (language === "sql" && text2.startsWith("--", i)) put(lineEnd(), false, false);
     else if (hash2 && char === "#" && !(language === "php" && text2[i + 1] === "[") && (language !== "yaml" || i === 0 || /\s/.test(text2[i - 1]))) put(lineEnd(), false, false);
     else if (language === "py" && (text2.startsWith('"""', i) || text2.startsWith("'''", i))) {
-      const docstring = /(^|[:\n])\s*$/.test(code.slice(-200)) || code.trim() === "";
+      const docstring = /(^|[:\n])\s*$/.test(codeEnd) || !started;
       put(closeQuote(text2.slice(i, i + 3), i + 3, true), !docstring, false);
     } else if (language === "rs" && /^r#*"/.test(text2.slice(i, i + 12)) && !/\w/.test(text2[i - 1] ?? "")) {
       const marks = /^r(#*)/.exec(text2.slice(i, i + 12))[1];
@@ -36921,29 +36931,32 @@ function mask(text2, language) {
       put(i + 1, true, true);
     } else if (language !== "yaml" && language !== "other" && (char === '"' || char === "'" || char === "`" && cLike)) {
       const end = closeQuote(char, i + 1, char === "`" || language === "rs" || language === "php" || language === "rb");
-      const holdsCode = char === "`" && language === "js" || language === "py" && /[fF][rR]?$/.test(code.slice(-2)) || language === "cs" && /\$@?$/.test(code.slice(-2)) || char === '"' && (language === "rb" && text2.slice(i, end).includes("#{") || language === "php" && text2.slice(i, end).includes("$"));
+      const holdsCode = char === "`" && language === "js" || language === "py" && /[fF][rR]?$/.test(codeEnd.slice(-2)) || language === "cs" && /\$@?$/.test(codeEnd.slice(-2)) || char === '"' && (language === "rb" && text2.slice(i, end).includes("#{") || language === "php" && text2.slice(i, end).includes("$"));
       put(end, true, holdsCode);
-    } else if (language === "js" && char === "/" && /(^|[(,=:[!&|?{};\n]|return)\s*$/.test(bare.slice(-40))) {
-      const end = /^\/(?:\\.|\[(?:\\.|[^\]\n])*\]|[^/\n\\[])+\//.exec(text2.slice(i, i + 1e3));
+    } else if (language === "js" && char === "/" && /(^|[(,=:[!&|?{};\n]|return)\s*$/.test(bareEnd)) {
+      const end = /^\/(?:\\.|\[(?:\\.|[^\]\n\\])*\]|[^/\n\\[])+\//.exec(text2.slice(i, i + 1e3));
       put(i + (end ? end[0].length : 1), true, end === null);
     } else put(i + 1, true, true);
   }
-  return { code, bare };
+  return { code: code.join(""), bare: bare.join("") };
 }
+var lineAt = (text2, index) => text2.slice(0, index).split("\n").length;
 function between(bare, open2) {
-  const pairs = { "(": ")", "[": "]", "{": "}" };
-  const stack = [];
-  for (let at = open2; at < Math.min(bare.length, open2 + 6e3); at++) {
-    const char = bare[at];
-    if (pairs[char]) stack.push(pairs[char]);
-    else if (char === stack.at(-1)) {
-      stack.pop();
-      if (stack.length === 0) return bare.slice(open2 + 1, at);
+  const brackets = /[()[\]{}]/g;
+  brackets.lastIndex = open2;
+  let expected = "";
+  for (let found = brackets.exec(bare); found && found.index < open2 + 6e3; found = brackets.exec(bare)) {
+    const char = found[0];
+    if (char === "(") expected += ")";
+    else if (char === "[") expected += "]";
+    else if (char === "{") expected += "}";
+    else if (expected.endsWith(char)) {
+      expected = expected.slice(0, -1);
+      if (expected === "") return bare.slice(open2 + 1, found.index);
     }
   }
   return null;
 }
-var lineAt = (text2, index) => text2.slice(0, index).split("\n").length;
 
 // src/rules.ts
 var SEVERITIES = ["critical", "high", "medium", "low"];
@@ -36954,6 +36967,14 @@ var calls = (file2, name, test) => all(file2.bare, name).flatMap((match) => {
   return args !== null && test(file2.code.slice(open2 + 1, open2 + 1 + args.length), args) ? [match.index] : [];
 });
 var MODEL_CALL = /messages\.(create|stream)|completions\.create|responses\.create|generate_?[cC]ontent|generateText|streamText|\binvoke\(|\bmodel\(/;
+function loopBody(file2, start, head) {
+  const from = start + head.length;
+  const near = file2.bare.slice(from, from + 1200);
+  if (file2.language !== "py") return head.endsWith("{") && between(file2.bare, from - 1)?.slice(0, 1200) || near;
+  const indent = start - (file2.bare.lastIndexOf("\n", start) + 1);
+  const end = near.search(new RegExp("\\n[ \\t]{0," + indent + "}[^\\s]"));
+  return end === -1 ? near : near.slice(0, end);
+}
 var isMigration = (path2) => /migrat/i.test(path2);
 var RULES = [
   {
@@ -37023,9 +37044,9 @@ var RULES = [
         py: /^[ \t]*except\b[^\n]*:[ \t]*(?:\n[ \t]+)?(?:pass|continue|\.\.\.)[ \t]*$/gm,
         rb: /\brescue\s+nil\b|^[ \t]*rescue\b(?:[ \t]+(?:StandardError|Exception))?(?:[ \t]*=>[ \t]*\w+)?[ \t]*\n\s*end\b/gm,
         go: /\bif\s+(?:[^{\n]*;\s*)?err\s*!=\s*nil\s*\{\s*\}/g,
-        rs: /\blet\s+_\s*=\s*[^;\n]*\.(?:commit|save|execute|publish|write_all)\s*\([^;\n]*;/g
+        rs: /\blet\s+_\s*=\s*[^;\n]{0,300}\.(?:commit|save|execute|publish|write_all)\s*\([^;\n]{0,300};/g
       };
-      const pattern = patterns[file2.language] ?? /\bcatch\s*(?:\([^)]*\))?\s*(?:when\s*\([^)]*\)\s*)?\{\s*\}/g;
+      const pattern = patterns[file2.language] ?? /\bcatch\s*(?:\([^)]{0,300}\)\s*)?(?:when\s*\([^)]{0,300}\)\s*)?\{\s*\}/g;
       return all(file2.bare, pattern).filter((m) => file2.text.slice(m.index, m.index + m[0].length) === m[0]).map((m) => m.index);
     },
     bad: [
@@ -37191,12 +37212,20 @@ var RULES = [
     checklist: "llm-agents",
     scanSettles: false,
     languages: ["py", "js"],
-    find: (file2) => all(file2.bare, /\bwhile\s*(?:True\s*:|1\s*:|\(\s*(?:true|1)\s*\)\s*\{?)|\bfor\s*\(\s*;\s*;\s*\)\s*\{?/g).filter((m) => MODEL_CALL.test(file2.bare.slice(m.index, m.index + 1200))).map((m) => m.index),
+    find(file2) {
+      const models = all(file2.bare, new RegExp(MODEL_CALL, "g")).map((m) => m.index);
+      let next = 0;
+      return all(file2.bare, /\bwhile\s*(?:True\s*:|1\s*:|\(\s*(?:true|1)\s*\)\s*\{?)|\bfor\s*\(\s*;\s*;\s*\)\s*\{?/g).filter((m) => {
+        const from = m.index + m[0].length;
+        while (models[next] < from) next++;
+        return models[next] < from + 1200 && models[next] < from + loopBody(file2, m.index, m[0]).length;
+      }).map((m) => m.index);
+    },
     bad: [
       { path: "a.py", text: "while True:\n    r = client.messages.create(model=m, messages=h)\n    if done(r): break\n" },
       { path: "a.ts", text: "for (;;) { const r = await generateText({ model }); if (r.done) break; }" }
     ],
-    good: [{ path: "a.py", text: "for _ in range(MAX_STEPS):\n    r = client.messages.create(model=m)\nwhile True:\n    job = queue.get()\n" }]
+    good: [{ path: "a.py", text: "for _ in range(MAX_STEPS):\n    r = client.messages.create(model=m)\nwhile True:\n    job = queue.get()\n" }, { path: "a.py", text: "class S:\n    def new_key(self):\n        while True:\n            if free(k):\n                return k\n\n    def build(self):\n        return self.model(k)\n" }]
   },
   {
     id: "exception-text-in-reply",
@@ -37218,7 +37247,7 @@ var RULES = [
       const own2 = patterns[file2.language];
       if (own2) return all(file2.bare, own2).map((m) => m.index);
       if (file2.language === "py") return all(file2.bare, /\breturn\b[^\n]*(?:\b(?:repr|str)\(\s*(?:e|ex|err|exc|error)\s*\)|format_exc\(\))/g).map((m) => m.index);
-      return calls(file2, /\bres(?:ponse)?\s*(?:\.status\([^)]*\)\s*)?\.(?:json|send|end)\s*\(/g, (_, args) => /\b(?:e|err|error)\.(?:stack|message)\b|String\((?:e|err|error)\)/.test(args));
+      return calls(file2, /\bres(?:ponse)?\s*(?:\.status\([^)]{0,300}\)\s*)?\.(?:json|send|end)\s*\(/g, (_, args) => /\b(?:e|err|error)\.(?:stack|message)\b|String\((?:e|err|error)\)/.test(args));
     },
     bad: [
       { path: "a.py", text: 'try:\n    f()\nexcept Exception as e:\n    return 500, {"error": repr(e)}\n' },
@@ -37331,13 +37360,23 @@ var RULES = [
 ];
 var ruleById = new Map(RULES.map((rule) => [rule.id, rule]));
 function applyRules(file2) {
-  return RULES.filter((rule) => rule.languages.includes(file2.language)).flatMap(
-    (rule) => [...new Set(rule.find(file2))].sort((a, b) => a - b).map((index) => {
-      const start = index + (/^\s*/.exec(file2.text.slice(index))?.[0].length ?? 0);
-      const line = lineAt(file2.text, start);
-      return { rule, path: file2.path, line, snippet: file2.text.split("\n")[line - 1].trim().replace(/\s+/g, " ") };
-    })
-  );
+  const lines = file2.text.split("\n");
+  const starts = [];
+  let offset = 0;
+  for (const line of lines) {
+    starts.push(offset);
+    offset += line.length + 1;
+  }
+  const space = /\s*/y;
+  return RULES.filter((rule) => rule.languages.includes(file2.language)).flatMap((rule) => {
+    let at = 0;
+    return [...new Set(rule.find(file2))].sort((a, b) => a - b).map((index) => {
+      space.lastIndex = index;
+      const start = index + space.exec(file2.text)[0].length;
+      while (at + 1 < starts.length && starts[at + 1] <= start) at++;
+      return { rule, path: file2.path, line: at + 1, snippet: lines[at].trim().replace(/\s+/g, " ") };
+    });
+  });
 }
 
 // src/ledger.ts
@@ -37536,7 +37575,7 @@ function identify(matches) {
 }
 var matchesIn = (rel, text2) => {
   const language = languageOf(rel);
-  return language === "other" ? [] : applyRules({ path: rel, language, text: text2, ...mask(text2, language) });
+  return language === "other" || looksGenerated(text2) ? [] : applyRules({ path: rel, language, text: text2, ...mask(text2, language) });
 };
 var candidateIds = (rel, text2) => identify(matchesIn(rel, text2));
 function scan(root, git, folder = "", first) {
@@ -37626,7 +37665,7 @@ function recordCandidates(ledger, result) {
 // src/gate.ts
 var STATES = ["proven", "settled_by_scan", "unproven", "stale_proof", "open", "unjudged", "needs_human", "dismissed"];
 var MAX_COMPARED = 5 * 1024 * 1024;
-var SUPPRESSION = /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo)\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
+var SUPPRESSION = /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo|only)\b|\b(?:skip|todo):\s*true\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
 var ASSERTION = /\b[aA]ssert\w*\b|\bt\.(?:Error|Fatal)f?\(|\.Should\(|\bmust_\w+|\bexpect\s*\(|\brequire\.\w+\(/g;
 function judge(finding, live, root) {
   const { proof, status } = finding;
@@ -37645,6 +37684,13 @@ function judge(finding, live, root) {
   return ["open", proof ? `Last proof attempt: ${proof.detail}` : ""];
 }
 var recordPath = (id) => `.productionize/findings/${id}.json`;
+function changedFiles(root, files, tree) {
+  return files.filter((rel) => {
+    const stat = lstatSync3(join3(root, rel), { throwIfNoEntry: false });
+    const blob = tree.get(rel);
+    return stat?.isFile() && (!blob || stat.size <= MAX_COMPARED && !sameAsBlob(readFileSync3(join3(root, rel)), blob));
+  });
+}
 function isCarried(root, tree, id) {
   const blob = tree.get(recordPath(id));
   return blob !== void 0 && sameAsBlob(readFileSync3(join3(root, recordPath(id))), blob);
@@ -37659,24 +37705,11 @@ function checkGate(root, git, ledger) {
   const baseTree = git && ledger.base ? git.tree(ledger.base) : void 0;
   const renames = baseTree ? git.renames(ledger.base) : /* @__PURE__ */ new Map();
   const files = listFiles(root, git);
-  const changed = baseTree && new Set(files.filter((rel) => {
-    const stat = lstatSync3(join3(root, rel), { throwIfNoEntry: false });
-    const blob = baseTree.get(rel);
-    return stat?.isFile() && (!blob || stat.size <= MAX_COMPARED && !sameAsBlob(readFileSync3(join3(root, rel)), blob));
-  }));
+  const changed = baseTree && new Set(changedFiles(root, files, baseTree));
   const current = scan(root, git, "", changed);
   const live = new Set(current.matches.keys());
   const unseen = new Set(current.unread);
   for (const finding of all2) if (finding.files.some((rel) => unseen.has(rel))) live.add(finding.id);
-  const recorded = baseTree ? all2.filter((finding) => !isCarried(root, baseTree, finding.id)) : all2;
-  let existing = all2.length - recorded.length;
-  const findings = recorded.map((finding) => {
-    const [state, note] = judge(finding, live, root);
-    const { id, title, severity: severity2, files: files2, line, trigger, outcome } = finding;
-    return { id, title, severity: severity2, state, files: files2, ...line && { line }, note, trigger, outcome, advice: finding.rule && ruleById.get(finding.rule)?.fix };
-  });
-  const allIds = new Set(all2.map((finding) => finding.id));
-  const known = new Set([...recorded, ...all2.filter((finding) => finding.status === "dismissed")].map((finding) => finding.id));
   const before = /* @__PURE__ */ new Map();
   const wasThere = (rel, id) => {
     if (changed && !changed.has(rel)) return true;
@@ -37685,6 +37718,16 @@ function checkGate(root, git, ledger) {
     if (!before.has(rel)) before.set(rel, candidateIds(rel, git.blob(blob).toString("utf8")));
     return before.get(rel).has(id);
   };
+  const isOld = (finding) => isCarried(root, baseTree, finding.id) || finding.status === "candidate" && wasThere(finding.files[0], finding.id);
+  const recorded = baseTree ? all2.filter((finding) => !isOld(finding)) : all2;
+  let existing = all2.length - recorded.length;
+  const findings = recorded.map((finding) => {
+    const [state, note] = judge(finding, live, root);
+    const { id, title, severity: severity2, files: files2, line, trigger, outcome } = finding;
+    return { id, title, severity: severity2, state, files: files2, ...line && { line }, note, trigger, outcome, advice: finding.rule && ruleById.get(finding.rule)?.fix };
+  });
+  const allIds = new Set(all2.map((finding) => finding.id));
+  const known = new Set([...recorded, ...all2.filter((finding) => finding.status === "dismissed")].map((finding) => finding.id));
   for (const { id, title, severity: severity2, file: file2, line } of current.candidates) {
     if (known.has(id)) continue;
     if (wasThere(file2, id)) existing += allIds.has(id) ? 0 : 1;
@@ -37737,8 +37780,9 @@ function checkGate(root, git, ledger) {
       after.split(/\r?\n/).forEach((line, index) => {
         if (SUPPRESSION.test(line) && !old.has(line.trim())) weakened.push(`${rel}:${index + 1}: new skip or suppression`);
       });
-      const lost = (before2.match(ASSERTION)?.length ?? 0) - (after.match(ASSERTION)?.length ?? 0);
-      if (isTest(rel) && lost > 0) weakened.push(`${rel}: ${lost} fewer assertions`);
+      const count = (text2) => mask(text2, languageOf(rel)).bare.match(ASSERTION)?.length ?? 0;
+      const lost = isTest(rel) ? count(before2) - count(after) : 0;
+      if (lost > 0) weakened.push(`${rel}: ${lost} fewer assertions`);
     }
   }
   const counts = {};
@@ -37775,12 +37819,14 @@ function checkGate(root, git, ledger) {
     untested_lines: untestedLines(root, all2)
   };
 }
-function evidenceTable(gate) {
+function evidenceTable(gate, limit = Infinity) {
   const cell = (text2) => text2.replace(/\s+/g, " ").replaceAll("|", "\\|");
-  const rows = gate.findings.map((f) => `| ${f.id} | ${f.severity} | ${cell(f.files.join(", "))} | ${f.state.replaceAll("_", " ")} | ${cell(f.note)} |`);
+  const shown = [...gate.findings.filter((f) => f.state !== "unjudged"), ...gate.findings.filter((f) => f.state === "unjudged")];
+  const rows = shown.slice(0, limit).map((f) => `| ${f.id} | ${f.severity} | ${cell(f.files.join(", "))} | ${f.state.replaceAll("_", " ")} | ${cell(f.note)} |`);
+  const more = shown.length > limit ? ["", `${shown.length - limit} more findings are not shown.`] : [];
   const older = gate.existing > 0 ? ["", `${gate.existing} finding(s) and candidate(s) were there before this change and are not judged here.`] : [];
-  const untested = gate.untested_lines.length > 0 ? ["", `Changed lines that no proof needs: ${gate.untested_lines.slice(0, 20).join(", ")}${gate.untested_lines.length > 20 ? ` and ${gate.untested_lines.length - 20} more` : ""}.`] : [];
-  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows, ...older, ...untested].join("\n");
+  const untested = gate.untested_lines.length > 0 ? ["", `Changed lines that no proof needs: ${cell(gate.untested_lines.slice(0, 20).join(", "))}${gate.untested_lines.length > 20 ? ` and ${gate.untested_lines.length - 20} more` : ""}.`] : [];
+  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows, ...more, ...older, ...untested].join("\n");
 }
 
 // src/github.ts
@@ -37809,7 +37855,16 @@ function summary(gate) {
     ...f.state === "proven" ? ["- **Proof:** " + line(f.note) + ". The test fails without the fix and passes with it."] : []
   ]);
   const list = (title, items) => items.length > 0 ? ["", title, "", ...items.slice(0, 30).map((item) => "- " + line(item))] : [];
-  return ["## Productionize: " + gate.gate, ...list("Blocks:", gate.blockers), ...list("Worth knowing:", gate.gaps), "", evidenceTable(gate), ...explained, ""].join("\n");
+  return [
+    "## Productionize: " + gate.gate,
+    ...list("Blocks:", gate.blockers),
+    ...gate.counts.unjudged ? ["", "To clear a line that is not judged yet: fix it, or let your agent record a decision with the productionize server and commit `.productionize/`. A person can merge anyway."] : [],
+    ...list("Worth knowing:", gate.gaps),
+    "",
+    evidenceTable(gate),
+    ...explained,
+    ""
+  ].join("\n");
 }
 
 // src/process.ts
@@ -38029,7 +38084,12 @@ function copyTree(root, files, parent, name) {
 }
 var named = (run, name) => {
   const exact = run.tests.filter((t) => t.name === name);
-  return exact.length > 0 ? exact : run.tests.filter((t) => [".", " > ", "::"].some((mark) => t.name.endsWith(mark + name)));
+  if (exact.length > 0) return exact;
+  const ends = (whole) => [".", " > ", "::"].some((mark) => whole.endsWith(mark + name));
+  const partly = run.tests.filter((t) => ends(t.name));
+  if (partly.length > 0) return partly;
+  const plain2 = (t) => /^([\w.]+)\[.*\]$/s.exec(t.name)?.[1] ?? "";
+  return run.tests.filter((t) => plain2(t) === name || ends(plain2(t)));
 };
 var readIf = (path2) => lstatSync4(path2, { throwIfNoEntry: false }) ? readFileSync4(path2) : null;
 function knowsItIsTested(before, after) {
@@ -38165,7 +38225,7 @@ async function proveFixes(options) {
       const matches = new Set(found.map((name) => name.replace(/\[.*\]$/, "")));
       fullNames.set(test_name, found.length > 0 ? found : [test_name]);
       if (matches.size === 1 || matches.size === 0 && whole.timed_out) continue;
-      const listed = names.length > 0 ? ` Tests found: ${names.slice(0, 40).join("; ")}` : ` No test ran. End of the output: ${whole.tail.slice(-800)}`;
+      const listed = names.length > 0 ? ` Tests found: ${names.slice(0, 40).join("; ")}` : ` No test ran. If the project starts its tests in another way, run the test yourself and record the finding as fixed_unproven. End of the output: ${whole.tail.slice(-800)}`;
       throw new UserError(`${matches.size === 0 ? "No test is" : "More than one test is"} called "${test_name}" in ${test}.${listed}`);
     }
     const fixed = [whole];
@@ -38229,7 +38289,7 @@ async function proveFixes(options) {
 
 // src/runner.ts
 import { existsSync as existsSync3, lstatSync as lstatSync5, readFileSync as readFileSync6, writeFileSync as writeFileSync4 } from "node:fs";
-import { basename as basename3, join as join7 } from "node:path";
+import { basename as basename3, join as join7, posix as posix3 } from "node:path";
 import { pathToFileURL } from "node:url";
 
 // src/adapters.ts
@@ -38268,23 +38328,25 @@ function jsRunner(root, rel, text2) {
   const bin = useVitest ? vitest : jest;
   if (!bin) return null;
   const exe = /^node(\.exe)?$/i.test(basename2(process.execPath)) ? process.execPath : program(root, "node");
-  const base = nearest(root, rel, "package.json") ?? "";
+  const names = useVitest ? /^vite(?:st)?\.config\.\w+$/ : /^jest\.config\.\w+$/;
+  const settings = [...above(rel)].find((dir) => readdirSync4(join6(root, dir)).some((name) => names.test(name)) || !useVitest && readJson(join6(root, dir, "package.json"))?.jest !== void 0);
+  const base = settings ?? nearest(root, rel, "package.json") ?? "";
   let count = 0;
   return {
     exe,
     label: exe + (useVitest ? " (Vitest)" : " (Jest)"),
-    async run(copy, test, names, scratch, timeoutMs, signal) {
+    async run(copy, test, names2, scratch, timeoutMs, signal) {
       const out = join6(scratch, "js-" + count++ + ".json");
       const file2 = posix2.relative(base, test);
       const args = useVitest ? ["run", file2, "--reporter=json", "--outputFile=" + out] : ["--runTestsByPath", file2, "--json", "--outputFile=" + out, "--ci", "--coverage=false", "--watchman=false", "--cacheDirectory=" + join6(scratch, "jest-cache")];
-      if (names) args.push("--testNamePattern=^(" + names.map((name) => name.split(" > ").map(quote).join("( > | )")).join("|") + ")$");
+      if (names2) args.push("--testNamePattern=^(" + names2.map((name) => name.split(" > ").map(quote).join("( > | )")).join("|") + ")$");
       const done = await execute(exe, [join6(copy, bin), ...args], join6(copy, base), scratch, timeoutMs, signal);
       const tests = (readJson(out)?.testResults ?? []).flatMap((suite) => suite.assertionResults.map((t) => ({
         name: [...t.ancestorTitles, t.title].filter(Boolean).join(" > "),
         outcome: t.status === "passed" || t.status === "failed" ? t.status : "skipped",
         assertion: (t.failureDetails ?? []).some((d) => d?.matcherResult) || (t.failureMessages ?? []).some((m) => /^(?:\w*AssertionError\b|Error: expect\(|assert(?:\.\w+)?\(|TestingLibraryElementError\b)/.test(m))
       })));
-      return { ...done, tests: names ? tests.filter((t) => names.includes(t.name)) : tests };
+      return { ...done, tests: names2 ? tests.filter((t) => names2.includes(t.name)) : tests };
     }
   };
 }
@@ -38648,9 +38710,11 @@ import importlib.util, json, os, sys
 root, test, out = sys.argv[1:4]
 wanted = json.loads(sys.argv[4])
 origin = os.path.normcase(sys.argv[5])
+base = os.path.normpath(os.path.join(root, sys.argv[6])) # the package that the test belongs to
 # An editable install puts folders of the original project on the path. The copy has to come first.
 inside = [p[len(origin) + 1:] for p in sys.path if os.path.normcase(p).startswith(origin + os.sep)]
-sys.path[:0] = [root, os.path.dirname(test)] + [p for p in (os.path.join(root, rel) for rel in ["src", *inside]) if os.path.isdir(p)]
+first = [base, os.path.dirname(test), os.path.join(base, "src"), root] + [os.path.join(root, rel) for rel in ["src", *inside]]
+sys.path[:0] = [p for p in dict.fromkeys(first) if os.path.isdir(p)]
 def chosen(name):
     plain = name.split("[")[0]
     return wanted is None or any(n in (name, plain) or name.endswith("." + n) or plain.endswith("." + n) for n in wanted)
@@ -38672,9 +38736,18 @@ if pytest:
             if report.when != "call" and report.outcome == "passed":
                 return
             error = call.excinfo
+            # An assertion that fails while a fixture is set up says nothing about the test itself.
             add(item.nodeid.split("::", 1)[1].replace("::", "."), report.outcome,
-                error is not None and error.errisinstance((AssertionError, pytest.fail.Exception)))
-    pytest.main(["-q", "-p", "no:cacheprovider", "--rootdir", root, test], plugins=[Collect()])
+                report.when == "call" and error is not None and error.errisinstance((AssertionError, pytest.fail.Exception)))
+    folder, configured = os.path.dirname(test), False
+    while len(folder) >= len(root) and not configured:
+        for name in ("pytest.ini", ".pytest.ini", "pyproject.toml", "tox.ini", "setup.cfg"):
+            path = os.path.join(folder, name)
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8", errors="replace") as f: configured = configured or name.endswith("pytest.ini") or "pytest" in f.read()
+        folder = os.path.dirname(folder)
+    # With settings, pytest finds the right folder by itself, and paths in them count from there.
+    pytest.main(["-q", "-p", "no:cacheprovider", *([] if configured else ["--rootdir", base]), test], plugins=[Collect()])
 else:
     import unittest
     class Collect(unittest.TextTestResult):
@@ -38697,6 +38770,8 @@ else:
             if isinstance(item, unittest.TestSuite): yield from flat(item)
             else: yield item
     found = [t for t in flat(unittest.defaultTestLoader.loadTestsFromModule(module)) if chosen(t.id().split(".", 1)[1])]
+    if not found and any(name.startswith("test_") and callable(value) for name, value in vars(module).items()):
+        print("This file has tests for pytest, and pytest is not installed for " + sys.executable + ". Install it there, or put the test in a unittest.TestCase.")
     unittest.TextTestRunner(resultclass=Collect).run(unittest.TestSuite(found))
 `;
 function readTests(path2) {
@@ -38709,10 +38784,11 @@ function readTests(path2) {
     }
   });
 }
-function pythonFor(root, git) {
-  for (const venv of [".venv", "venv"]) {
-    const rel = process.platform === "win32" ? `${venv}/Scripts/python.exe` : `${venv}/bin/python`;
-    if (lstatSync5(join7(root, rel), { throwIfNoEntry: false }) && !git.isTracked(rel)) return join7(root, rel);
+var packageOf = (root, rel, marks) => [...above(rel)].find((dir) => marks(join7(root, dir))) ?? "";
+function pythonFor(root, git, test) {
+  for (const venv of [...above(test)].flatMap((dir) => [posix3.join(dir, ".venv"), posix3.join(dir, "venv")])) {
+    const python2 = join7(root, venv, process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+    if (lstatSync5(python2, { throwIfNoEntry: false }) && !git.isTracked(venv)) return python2;
   }
   const python = findProgram(root, "python3", "python");
   if (!python) throw new UserError("Python was not found on PATH.");
@@ -38722,7 +38798,8 @@ function runnerFor(root, git, testFile) {
   const { rel, full } = fileInside(root, testFile);
   let count = 0;
   if (rel.endsWith(".py")) {
-    const exe = pythonFor(root, git);
+    const exe = pythonFor(root, git, rel);
+    const base = packageOf(root, rel, (dir) => ["pyproject.toml", "pytest.ini", "setup.py", "setup.cfg", "tox.ini", "requirements.txt"].some((name) => existsSync3(join7(dir, name))));
     return {
       exe,
       label: `${exe} (pytest if installed, otherwise unittest)`,
@@ -38730,7 +38807,7 @@ function runnerFor(root, git, testFile) {
         const driver = join7(scratch, "driver.py");
         const out = join7(scratch, `result-${count++}.json`);
         writeFileSync4(driver, PYTHON_DRIVER);
-        const done = await execute(exe, [driver, copy, join7(copy, test), out, JSON.stringify(names), root], copy, scratch, timeoutMs, signal);
+        const done = await execute(exe, [driver, copy, join7(copy, test), out, JSON.stringify(names), root, base], join7(copy, base), scratch, timeoutMs, signal);
         return { ...done, tests: readTests(out) };
       }
     };
@@ -38738,6 +38815,16 @@ function runnerFor(root, git, testFile) {
   if (/\.[cm]?[jt]s$/.test(rel) && /["']node:test["']/.test(readFileSync6(full, "utf8"))) {
     const exe = /^node(\.exe)?$/i.test(basename3(process.execPath)) ? process.execPath : findProgram(root, "node");
     if (!exe) throw new UserError("node was not found on PATH.");
+    const scripts = (dir) => {
+      try {
+        const { name, scripts: scripts2 } = JSON.parse(readFileSync6(join7(dir, "package.json"), "utf8"));
+        return scripts2 ?? (name && {});
+      } catch {
+        return void 0;
+      }
+    };
+    const base = packageOf(root, rel, (dir) => scripts(dir) !== void 0);
+    const usesTsx = [base, ""].some((dir) => /\btsx\b/.test(Object.values(scripts(join7(root, dir)) ?? {}).join(" "))) && [...above(rel)].some((dir) => existsSync3(join7(root, dir, "node_modules/tsx")));
     return {
       exe,
       label: `${exe} (node:test)`,
@@ -38745,9 +38832,9 @@ function runnerFor(root, git, testFile) {
         const reporter = join7(scratch, "reporter.mjs");
         const out = join7(scratch, `result-${count++}.json`);
         writeFileSync4(reporter, NODE_REPORTER);
-        const flags = [`--test-reporter=${pathToFileURL(reporter).href}`, `--test-reporter-destination=${out}`];
+        const flags = [...usesTsx ? ["--import=tsx"] : [], `--test-reporter=${pathToFileURL(reporter).href}`, `--test-reporter-destination=${out}`];
         for (const name of names ?? []) flags.push(`--test-name-pattern=${name.replaceAll(" > ", " ").replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&")}$`);
-        const done = await execute(exe, [...flags, join7(copy, test)], copy, scratch, timeoutMs, signal);
+        const done = await execute(exe, [...flags, join7(copy, test)], join7(copy, base), scratch, timeoutMs, signal);
         return { ...done, tests: readTests(out) };
       }
     };
@@ -38761,7 +38848,7 @@ function runnerFor(root, git, testFile) {
 
 // src/sarif.ts
 import { createHash as createHash4 } from "node:crypto";
-import { posix as posix3 } from "node:path";
+import { posix as posix4 } from "node:path";
 import { fileURLToPath } from "node:url";
 var MAX_RESULTS = 500;
 var LEVELS = { error: "high", warning: "medium", note: "low", none: "low" };
@@ -38838,7 +38925,7 @@ function severityOf(result, rule) {
 function inProject(root, uri) {
   if (typeof uri !== "string") return null;
   try {
-    return fileInside(root, uri.startsWith("file:") ? fileURLToPath(uri) : posix3.normalize(decodeURIComponent(uri))).rel;
+    return fileInside(root, uri.startsWith("file:") ? fileURLToPath(uri) : posix4.normalize(decodeURIComponent(uri))).rel;
   } catch {
     return null;
   }
@@ -38872,13 +38959,13 @@ function writeSarif(gate, version2, prefix = "") {
 // src/server.ts
 import { createHash as createHash5, randomUUID } from "node:crypto";
 import { existsSync as existsSync4 } from "node:fs";
-import { join as join8, posix as posix4 } from "node:path";
+import { join as join8, posix as posix5 } from "node:path";
 
 // node_modules/@modelcontextprotocol/server/dist/index.mjs
 var DEFAULT_MAX_REQUEST_BODY_SIZE = 4 * 1024 * 1024;
 
 // ../skills/productionize/SKILL.md
-var SKILL_default = '---\nname: productionize\ndescription: Makes existing code safe to run for real users, from a small CLI to a service at very large scale. Finds defects that cause outages, data loss, breaches or silent errors, fixes the ones that are safe to fix, proves each fix by running it, and reports what still needs a human. Use when asked to productionize, harden or launch-check a codebase, or for a production readiness review. Not for new features or restyling.\nlicense: MIT\nmetadata:\n  version: "3.2.1"\n---\n\n# productionize\n\nThe target is the files, folder or project named in the request. If none is named, it is the whole repository.\n\nProduction means that strangers depend on this code while nobody is watching it. It is ready when a\nnamed owner can notice failure, limit it, recover from it and change the code safely, with proof in\nproportion to the harm it could do. Make the target meet that bar. You are done when every finding is either fixed and\nshown to work, or listed for a human with the reason. A file with no findings is a finished\nfile: leave it untouched. If the user asked only for an audit or review, do steps 1, 2 and 5 and\nedit nothing.\n\n**If the productionize MCP tools are available, use them for what they do better than you.** `scan_repo`\nbefore you change anything: it saves the starting point. `record_finding` for the list of findings.\n`prove_fix` once per test file with all its claims, after your last edit. It also names changed lines that no test needs. `check_gate` before you report, and put its\nevidence table in the report. If the project has other scanners, import their SARIF results with the\nserver\'s `import` command. The scan is a list of places to read, not the audit: most serious\ndefects are not patterns. If a tool is missing or refuses, do the step yourself and say so.\n\n## 1. Scope\n\nRead the docs, manifests, CI, deploy config, schema and tests. Then settle four things.\n\n**What is in.** Skip scratch, example, vendored and generated code, and anything marked as a\nprototype. If the whole target is out of scope, say so and stop.\n\n**The tier.** Pick it from evidence in the repo and name the evidence. If unsure, take the lower\ntier and list what the next one would need.\n\n| Tier | What it is | What it owes |\n|---|---|---|\n| T0 | Script, prototype | No secrets in code, clear errors, a line on how to run it |\n| T1 | Library, CLI | T0, plus checked input, correct exit codes or error types, tests, a lockfile if it has dependencies |\n| T2 | Networked service, scheduled job | T1, plus everything in steps 2 and 3 |\n| T3 | Money, login, personal data, or something others depend on | T2, plus proof by test for retries, duplicates and access rules |\n\nA T3 path inside a smaller project is judged as T3 on its own. Do not add T2 machinery (health\nchecks, metrics, containers, config modules) to T0 or T1 code.\n\n**The real scale.** Take it from docs, schema or config. Never invent traffic or row counts. If\nit is unknown, say so, and flag only code whose cost grows without a limit.\n\n**The contracts.** List what others rely on: public signatures, response fields, exit codes,\nstdout format, names of environment variables, table columns, log and metric names. These stay as they are.\n\nRun the existing tests, linter and type checker now, so that you can tell your failures from old ones.\n\n## 2. Audit\n\nWrite the list of findings before you edit anything. Each one has an ID, the file and line, the input\nor event that triggers it, the bad outcome, and the fix. **If you cannot name the trigger and the\noutcome, it is not a finding.** Missing docblocks, short names, inline literals and `print` in a\nCLI are not findings by themselves.\n\nFirst split the code:\n\n- **Statement**: one caller, one implementation, no boundary, no shared state, no untrusted\n  input. Fix real defects inline and add no structure.\n- **Seam**: crosses a process, network, team or trust boundary, touches shared state, or has a\n  side effect that cannot be undone.\n\nAsk these nine questions of every seam. They are where defects hide after the obvious ones are gone.\n\n1. **Input.** What arrives that the code did not expect: missing, wrong type, negative, huge, or\n   a value outside the allowed set? A valid signature or login does not make the values valid.\n2. **Failure.** What does the caller see when a dependency errors, hangs or returns nonsense?\n   Does anything report success after a failure?\n3. **Unknown outcome.** If a charge, send or create times out, it may have happened. What record\n   is left to settle it later?\n4. **Twice.** What happens when the same request, job or webhook runs again, or arrives late?\n5. **At once.** Two callers read, both decide, both write. What stops them? Remember that a\n   lock in one process does not cover other instances.\n6. **Growth.** Which query, list, queue, cache, loop or retry has no limit? Check every endpoint\n   that returns a list, not only the main one.\n7. **Access and exposure.** May this caller touch this particular object? What leaks through\n   logs, error replies or source?\n8. **Rollout.** Old and new versions run side by side during a deploy, and you may roll back.\n   Does each migration, config key and message format survive that?\n9. **One-way doors.** Which choice here is cheap to change today and very expensive once data and\n   clients depend on it: IDs, tenant key, API shape, time, money, deletion?\n\nRank findings by how many people one failure hurts and how hard it is to undo, not by how easy\nthey are to fix.\n\nThen read only the reference that matches what you found:\n\n| The code has | Read |\n|---|---|\n| Remote calls, retries, queues, shared state, bulk writes, caches | `references/reliability.md` |\n| Untrusted input, login, secrets, files, dependencies, CI workflows | `references/security.md` |\n| Something that gets deployed: migrations, probes, telemetry, containers | `references/operations.md` |\n| Stated growth or large numbers, or tables shared by many customers | `references/scale.md` |\n| Several customers\' or people\'s personal data, company buyers, several teams | `references/enterprise.md` |\n| An LLM SDK, a model that picks tools in a loop, or an MCP server | `references/llm-agents.md` |\n| Code in any language that you are about to edit | the first section of `references/languages.md`, and the one for that language |\n\n## 3. Fix\n\nWork through data loss and security, then wrong results, then operability.\n\n- Every changed line serves a finding. Make the smallest change that fixes it, and look for an\n  existing helper in the repo before you write one.\n- Use the logger, validator and error types the project has. If it has none, use the standard\n  library or framework. Add a dependency only when a finding needs it, and check first that the\n  package is real and maintained.\n- Add an interface, wrapper or config module only when two real callers need it today.\n- The contract is what the docs promise. Behaviour that the docs forbid, or that exists only because\n  of the defect, is not a contract: fix it, and mention it under "Before you deploy".\n- If the full fix would break a contract, needs several releases or a major upgrade, do the part that\n  is safe today and list only the rest. Add the new column and write both, start storing the safe\n  form for new records, add the new field beside the old one. A finding goes to a human because it\n  needs a decision, not because it is work.\n- Comment only what the next editor would otherwise break. Never invent history, ticket numbers\n  or load figures. Leave existing warning comments in place.\n- Stay in the working tree. Do not deploy, migrate or delete real data, rotate secrets, use any\n  key or login you find, or rewrite the commit history. Do not stash, reset or discard the user\'s\n  uncommitted work.\n- Take a committed secret out of the code and tell the human to rotate it. Name the file and the\n  setting. Never repeat the value in a report, test, comment or log.\n\nRerun the tests after each group of related fixes.\n\n## 4. Prove\n\n- For each fixed defect, write the test first and watch it fail, then fix it. The test sends the\n  triggering input or event and asserts on the behaviour, including the error path. To try a test\n  against the old code, copy the old version to a temporary folder. At T0 and T1, one test per\n  real defect is enough.\n- Take a larger fix apart: put one part back at a time and run its tests. A part that no test misses is\n  untested. Test it if it matters, and remove it if it serves no finding.\n- Rehearse the deploy you describe. Take the old schema with data in it, run your migration twice,\n  start the new code, and check that the old code still works with the new schema.\n- Run the full tests, linter and type checker again and compare with the first run.\n- Read your own diff once, looking for bugs. Undo any change that serves no finding. Note\n  anything a deploy now needs: a new variable, a new table, an order of steps.\n- If you skipped, loosened or deleted a test, or silenced a linter, say so in the report.\n- If something could not be run, write "not run" and why. Never write that it would pass.\n\n## 5. Report\n\nWith three findings or fewer, put the report in your reply. Otherwise write\n`PRODUCTION_CHANGES.md`, one line per item, and keep the reply to the verdict and the human items.\n\nGive it these parts, in this order, and leave out the empty ones:\n\n- **Production readiness**, with the name of the target. Below it, one line: the tier and the evidence for it, and the\n  verdict. The verdict is ready, ready after the human items, or not ready.\n- **Before you deploy.** New settings, migrations and their order, secrets to rotate, how to roll back.\n- **Fixed.** A table: ID, where, what could happen, the fix, and the proof (the test or command).\n- **Needs a human.** The decision, why it was not made here, and a recommendation.\n- **Not checked.** What was out of scope, could not be run, or cannot be seen from the code.\n- **Checks run.** Each command, its exit code, and the result before and after.\n';
+var SKILL_default = '---\nname: productionize\ndescription: Makes existing code safe to run for real users, from a small CLI to a service at very large scale. Finds defects that cause outages, data loss, breaches or silent errors, fixes the ones that are safe to fix, proves each fix by running it, and reports what still needs a human. Use when asked to productionize, harden or launch-check a codebase, or for a production readiness review. Not for new features or restyling.\nlicense: MIT\nmetadata:\n  version: "3.3.0"\n---\n\n# productionize\n\nThe target is the files, folder or project named in the request. If none is named, it is the whole repository.\n\nProduction means that strangers depend on this code while nobody is watching it. It is ready when a\nnamed owner can notice failure, limit it, recover from it and change the code safely, with proof in\nproportion to the harm it could do. Make the target meet that bar. You are done when every finding is either fixed and\nshown to work, or listed for a human with the reason. A file with no findings is a finished\nfile: leave it untouched. If the user asked only for an audit or review, do steps 1, 2 and 5 and\nedit nothing.\n\n**If the productionize MCP tools are available, use them for what they do better than you.** `scan_repo`\nbefore you change anything: it saves the starting point. `record_finding` for the list of findings.\n`prove_fix` once per test file with all its claims, after your last edit. It also names changed lines that no test needs. `check_gate` before you report, and put its\nevidence table in the report. If the project has other scanners, import their SARIF results with the\nserver\'s command line: `node <plugin folder>/mcp/dist/productionize.mjs import <file>`. If the user wants nothing changed, call `scan_repo` with `record` off. The scan is a list of places to read, not the audit: most serious\ndefects are not patterns. If a tool is missing or refuses, do the step yourself and say so.\n\n## 1. Scope\n\nRead the docs, manifests, CI, deploy config, schema and tests. Then settle four things.\n\n**What is in.** Skip scratch, example, vendored and generated code, and anything marked as a\nprototype. If the whole target is out of scope, say so and stop.\n\n**The tier.** Pick it from evidence in the repo and name the evidence. If unsure, take the lower\ntier and list what the next one would need.\n\n| Tier | What it is | What it owes |\n|---|---|---|\n| T0 | Script, prototype | No secrets in code, clear errors, a line on how to run it |\n| T1 | Library, CLI | T0, plus checked input, correct exit codes or error types, tests, a lockfile if it has dependencies |\n| T2 | Networked service, scheduled job | T1, plus everything in steps 2 and 3 |\n| T3 | Money, login, personal data, or something others depend on | T2, plus proof by test for retries, duplicates and access rules |\n\nA T3 path inside a smaller project is judged as T3 on its own. Do not add T2 machinery (health\nchecks, metrics, containers, config modules) to T0 or T1 code.\n\n**The real scale.** Take it from docs, schema or config. Never invent traffic or row counts. If\nit is unknown, say so, and flag only code whose cost grows without a limit.\n\n**The contracts.** List what others rely on: public signatures, response fields, exit codes,\nstdout format, names of environment variables, table columns, log and metric names. These stay as they are.\n\nRun the existing tests, linter and type checker now, so that you can tell your failures from old ones.\n\n## 2. Audit\n\nWrite the list of findings before you edit anything. Each one has an ID, the file and line, the input\nor event that triggers it, the bad outcome, and the fix. **If you cannot name the trigger and the\noutcome, it is not a finding.** Missing docblocks, short names, inline literals and `print` in a\nCLI are not findings by themselves.\n\nFirst split the code:\n\n- **Statement**: one caller, one implementation, no boundary, no shared state, no untrusted\n  input. Fix real defects inline and add no structure.\n- **Seam**: crosses a process, network, team or trust boundary, touches shared state, or has a\n  side effect that cannot be undone.\n\nAsk these nine questions of every seam. They are where defects hide after the obvious ones are gone.\n\n1. **Input.** What arrives that the code did not expect: missing, wrong type, negative, huge, or\n   a value outside the allowed set? A valid signature or login does not make the values valid.\n2. **Failure.** What does the caller see when a dependency errors, hangs or returns nonsense?\n   Does anything report success after a failure?\n3. **Unknown outcome.** If a charge, send or create times out, it may have happened. What record\n   is left to settle it later?\n4. **Twice.** What happens when the same request, job or webhook runs again, or arrives late?\n5. **At once.** Two callers read, both decide, both write. What stops them? Remember that a\n   lock in one process does not cover other instances.\n6. **Growth.** Which query, list, queue, cache, loop or retry has no limit? Check every endpoint\n   that returns a list, not only the main one.\n7. **Access and exposure.** May this caller touch this particular object? What leaks through\n   logs, error replies or source?\n8. **Rollout.** Old and new versions run side by side during a deploy, and you may roll back.\n   Does each migration, config key and message format survive that?\n9. **One-way doors.** Which choice here is cheap to change today and very expensive once data and\n   clients depend on it: IDs, tenant key, API shape, time, money, deletion?\n\nRank findings by how many people one failure hurts and how hard it is to undo, not by how easy\nthey are to fix.\n\nThen read only the reference that matches what you found:\n\n| The code has | Read |\n|---|---|\n| Remote calls, retries, queues, shared state, bulk writes, caches | `references/reliability.md` |\n| Untrusted input, login, secrets, files, dependencies, CI workflows | `references/security.md` |\n| Something that gets deployed: migrations, probes, telemetry, containers | `references/operations.md` |\n| Stated growth or large numbers, or tables shared by many customers | `references/scale.md` |\n| Several customers\' or people\'s personal data, company buyers, several teams | `references/enterprise.md` |\n| An LLM SDK, a model that picks tools in a loop, or an MCP server | `references/llm-agents.md` |\n| Code in any language that you are about to edit | the first section of `references/languages.md`, and the one for that language |\n\n## 3. Fix\n\nWork through data loss and security, then wrong results, then operability.\n\n- Every changed line serves a finding. Make the smallest change that fixes it, and look for an\n  existing helper in the repo before you write one.\n- Use the logger, validator and error types the project has. If it has none, use the standard\n  library or framework. Add a dependency only when a finding needs it, and check first that the\n  package is real and maintained.\n- Add an interface, wrapper or config module only when two real callers need it today.\n- The contract is what the docs promise. Behaviour that the docs forbid, or that exists only because\n  of the defect, is not a contract: fix it, and mention it under "Before you deploy".\n- If the full fix would break a contract, needs several releases or a major upgrade, do the part that\n  is safe today and list only the rest. Add the new column and write both, start storing the safe\n  form for new records, add the new field beside the old one. A finding goes to a human because it\n  needs a decision, not because it is work.\n- Comment only what the next editor would otherwise break. Never invent history, ticket numbers\n  or load figures. Leave existing warning comments in place.\n- Stay in the working tree. Do not deploy, migrate or delete real data, rotate secrets, use any\n  key or login you find, or rewrite the commit history. Do not stash, reset or discard the user\'s\n  uncommitted work.\n- Take a committed secret out of the code and tell the human to rotate it. Name the file and the\n  setting. Never repeat the value in a report, test, comment or log.\n\nRerun the tests after each group of related fixes.\n\n## 4. Prove\n\n- For each fixed defect, write the test first and watch it fail, then fix it. The test sends the\n  triggering input or event and asserts on the behaviour, including the error path. To try a test\n  against the old code, copy the old version to a temporary folder. At T0 and T1, one test per\n  real defect is enough.\n- Take a larger fix apart: put one part back at a time and run its tests. A part that no test misses is\n  untested. Test it if it matters, and remove it if it serves no finding.\n- Rehearse the deploy you describe. Take the old schema with data in it, run your migration twice,\n  start the new code, and check that the old code still works with the new schema.\n- Run the full tests, linter and type checker again and compare with the first run.\n- Read your own diff once, looking for bugs. Undo any change that serves no finding. Note\n  anything a deploy now needs: a new variable, a new table, an order of steps.\n- If you skipped, loosened or deleted a test, or silenced a linter, say so in the report.\n- If something could not be run, write "not run" and why. Never write that it would pass.\n\n## 5. Report\n\nWith three findings or fewer, put the report in your reply. Otherwise write\n`PRODUCTION_CHANGES.md`, one line per item, and keep the reply to the verdict and the human items.\n\nGive it these parts, in this order, and leave out the empty ones:\n\n- **Production readiness**, with the name of the target. Below it, one line: the tier and the evidence for it, and the\n  verdict. The verdict is ready, ready after the human items, or not ready.\n- **Before you deploy.** New settings, migrations and their order, secrets to rotate, how to roll back.\n- **Fixed.** A table: ID, where, what could happen, the fix, and the proof (the test or command).\n- **Needs a human.** The decision, why it was not made here, and a recommendation.\n- **Not checked.** What was out of scope, could not be run, or cannot be seen from the code.\n- **Checks run.** Each command, its exit code, and the result before and after.\n';
 
 // ../skills/productionize/references/enterprise.md
 var enterprise_default = "# Enterprise\n\nRead this when the software is sold to companies, holds several customers' data, stores personal\ndata, or has more than one team behind it.\n\nA repository can show design. It cannot show that a restore works, that an alert reaches someone or\nthat access is reviewed. For each item say which it is: **verified** (you ran or read the proof),\n**drafted** (you wrote it, people must adopt it) or **needs a human**. Never fold them into one score.\n\n## Check and fix in code\n\n- **Tenant isolation.** Every query is limited to the caller's organisation, in one shared place and\n  not in each handler. A test signs in as one customer and asks for another's data, for reads,\n  writes, exports, files, caches and background jobs.\n- **Access.** Roles are checked on the server. Admin actions need an admin role, not a hidden button.\n  Removing a user ends their sessions and keys.\n- **Audit log.** Who did what to which object, when, and from where. Append-only, exportable,\n  without secrets. Covers admin actions, permission changes, exports and deletions.\n- **Data lifetime.** Each kind of personal data has a retention period that a job enforces, and an\n  erase path that also reaches files, search, caches, analytics and processors.\n- **Recovery.** Backups are configured, encrypted and kept away from the main account. The restore\n  is a script, not a memory.\n- **Supply chain.** Lockfile, dependency and image scanning, and a software bill of materials built\n  in CI. A security policy says how to report a weakness.\n- **Cost.** Limits on autoscaling, model calls and log volume. Resources carry an owner tag.\n- **Retirement.** Deprecated endpoints warn callers, count their use and give a date.\n\n## Draft for people to adopt\n\n- An owner file: team, contact, tier, what it depends on, and what depends on it.\n- A runbook for each alert: what the user sees, how to check, how to stop the damage, who to call.\n- Targets for availability and latency from the user's side, marked as proposals.\n- Recovery objectives (how much data may be lost, how long it may be down) and a restore drill.\n- A rollback plan for this release, with the step after which there is no way back.\n\n## Leave to people\n\nStaffing on-call, agreeing targets, running drills, signing off risk, legal basis for data,\ncontracts, certifications (SOC 2, ISO 27001), and support promises.\n\nFor products sold in the EU, ask the human whether the Cyber Resilience Act applies. Duties to report\nexploited vulnerabilities and severe incidents began on 11 September 2026. Most others, including the\nbill of materials and support period, begin on 11 December 2027. Do not give legal advice.\n";
@@ -38992,11 +39079,21 @@ var findingInput = external_exports.object({
   reason: external_exports.string().max(1e3).optional().describe("Needed for all but open. For dismissed: why it is not a defect. For fixed_unproven: what you ran and what it printed"),
   recommendation: external_exports.string().max(1e3).optional().describe("For needs_human: what you would do")
 });
+function newId(title, file2) {
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40).replace(/-$/, "") || "finding";
+  return `${slug}-${createHash5("sha256").update(title + "\0" + file2).digest("hex").slice(0, 6)}`;
+}
 function toFinding(input2, ledger, root, knownAtStart) {
+  if (!input2.id && input2.title && input2.files) {
+    const id = newId(input2.title, posix5.normalize(input2.files[0].replaceAll("\\", "/")));
+    const known = ledger.all().find((finding) => finding.id === id);
+    if (known && (known.trigger !== input2.trigger || known.outcome !== input2.outcome)) throw new UserError(`There is already a finding with this title and file: ${id}. Pass that id to update it, or give the new finding another title.`);
+    if (known) return toFinding({ ...input2, id }, ledger, root, knownAtStart);
+  }
   const old = input2.id ? ledger.get(input2.id) : void 0;
   const files = input2.files?.map((file2) => {
-    const rel = posix4.normalize(file2.replaceAll("\\", "/"));
-    if (rel.startsWith("..") || posix4.isAbsolute(rel) || /^[A-Za-z]:/.test(rel) || rel.includes("\0")) throw new UserError(`Outside the project: ${file2}. Use paths relative to the project root.`);
+    const rel = posix5.normalize(file2.replaceAll("\\", "/"));
+    if (rel.startsWith("..") || posix5.isAbsolute(rel) || /^[A-Za-z]:/.test(rel) || rel.includes("\0")) throw new UserError(`Outside the project: ${file2}. Use paths relative to the project root.`);
     if (!existsSync4(join8(root, rel)) && !knownAtStart(rel)) throw new UserError(`No such file in the project: ${file2}.`);
     return rel;
   });
@@ -39009,11 +39106,10 @@ function toFinding(input2, ledger, root, knownAtStart) {
     throw new UserError(`${input2.id ?? input2.title ?? "A finding"} needs title, trigger, outcome, severity and files. If you cannot name the trigger and the outcome, it is not a finding.`);
   }
   if (input2.status !== "open" && !input2.reason && !(input2.status === "needs_human" && input2.recommendation)) throw new UserError(`${input2.id ?? title}: status ${input2.status} needs a reason.`);
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40).replace(/-$/, "") || "finding";
   const sameFiles = old && where.join("\0") === old.files.join("\0");
   return {
     schema: 1,
-    id: old?.id ?? `${slug}-${createHash5("sha256").update(title + "\0" + where[0]).digest("hex").slice(0, 6)}`,
+    id: old?.id ?? newId(title, where[0]),
     source: old?.source ?? "review",
     ...old?.rule && { rule: old.rule },
     ...old?.line && { line: old.line },
@@ -39032,7 +39128,8 @@ function toFinding(input2, ledger, root, knownAtStart) {
 function canAsk(server, ctx) {
   const envelope = ctx.mcpReq.envelope;
   const capabilities = envelope?.[CLIENT_CAPABILITIES_META_KEY] ?? server.server.getClientCapabilities();
-  return capabilities?.elicitation !== void 0;
+  const elicitation = capabilities?.elicitation;
+  return elicitation !== void 0 && (elicitation.form !== void 0 || elicitation.url === void 0);
 }
 function serverFactory(options) {
   let project;
@@ -39096,7 +39193,7 @@ function serverFactory(options) {
         const { root, git, ledger } = open2();
         const notes = [];
         if (record2) {
-          if (!git) notes.push("Not a git repository: prove_fix and the change checks will not work.");
+          if (!git) notes.push("Not a git repository: prove_fix and the change checks will not work. To use them, run git init, commit everything, and scan again.");
           else {
             try {
               ledger.start(git, listFiles(root, git), restart);
@@ -39149,6 +39246,8 @@ function serverFactory(options) {
         const start = git && ledger.hasStart() ? ledger.start(git, []) : void 0;
         const tree = start && git ? git.tree(start.base) : void 0;
         const ready = findings.map((input2) => toFinding(input2, ledger, root, (rel) => tree?.has(rel) ?? false));
+        const twice = ready.find((finding, index) => ready.findIndex((other) => other.id === finding.id) !== index);
+        if (twice) throw new UserError(`Two findings in this call are both ${twice.id}. Nothing was saved. Give them different titles, or send one of them.`);
         for (const finding of ready) ledger.save(finding);
         const saved = ready.map(({ id, title, status }) => ({ id, title, status }));
         return { content: text(saved.map((s) => `${s.id}: ${s.status}`).join("\n")), structuredContent: { saved } };
@@ -39237,7 +39336,7 @@ function serverFactory(options) {
       () => guarded(() => inTurn(() => {
         const { root, git, ledger } = open2();
         const gate = checkGate(root, git, ledger);
-        const evidence = evidenceTable({ ...gate, findings: gate.findings.slice(0, 100) });
+        const evidence = evidenceTable(gate, 100);
         const short = (items) => [...items.slice(0, 30), ...items.length > 30 ? [`and ${items.length - 30} more`] : []];
         const list = (title, items) => items.length > 0 ? [title, ...short(items).map((item) => `- ${item}`)] : [];
         const count = Object.entries(gate.counts).map(([state, n]) => `${n} ${state.replaceAll("_", " ")}`).join(", ");
@@ -39332,6 +39431,18 @@ var HELP = `productionize ${package_default.version}
   --sarif <file>     gate: also write the findings in SARIF format
   --json             Machine-readable output
 `;
+function writeReport(root, path2, text2) {
+  const target = resolve2(path2);
+  mkdirSync3(dirname4(target), { recursive: true });
+  if (isInside(root, target) && !isInside(root, realpathSync4.native(dirname4(target)))) throw new UserError(`${path2} leads out of the project through a link.`);
+  rmSync4(target, { force: true });
+  writeFileSync5(target, text2, { flag: "wx" });
+}
+function uncommitted(root, git, commit) {
+  const tree = git.tree(commit);
+  const gone = [...tree.keys()].filter((rel) => !lstatSync6(join9(root, rel), { throwIfNoEntry: false }));
+  return [...changedFiles(root, git.files(), tree), ...gone].filter((rel) => !rel.startsWith(".productionize/")).sort();
+}
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -39427,13 +39538,15 @@ async function main() {
     }
     const gate = checkGate(root, git, ledger);
     const prefix = git?.prefix() ?? "";
-    if (values.sarif) writeFileSync5(resolve2(values.sarif), writeSarif(gate, package_default.version, prefix));
+    if (values.sarif) writeReport(root, values.sarif, writeSarif(gate, package_default.version, prefix));
     if (values.github) {
       for (const remark of annotations(gate, prefix)) console.log(remark);
       if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(gate));
     }
-    if (values.json) console.log(JSON.stringify({ productionize: package_default.version, checked_at: (/* @__PURE__ */ new Date()).toISOString(), commit: git?.commit() ?? null, base: base ?? null, ...gate }, null, 2));
-    else console.log([...gate.blockers.map((b) => `BLOCKED  ${b}`), ...gate.gaps.map((g) => `GAP      ${g}`), "", evidenceTable(gate)].join("\n"));
+    const commit = git?.commit() ?? null;
+    const line = (label, items) => items.map((item) => label.padEnd(9) + item.replace(/[\r\n]+/g, " "));
+    if (values.json) console.log(JSON.stringify({ productionize: package_default.version, checked_at: (/* @__PURE__ */ new Date()).toISOString(), commit, uncommitted: commit ? uncommitted(root, git, commit) : [], base: base ?? null, ...gate }, null, 2));
+    else console.log([...line("BLOCKED", gate.blockers), ...line("GAP", gate.gaps), "", evidenceTable(gate)].join("\n"));
     return { passed: 0, blocked: 1, incomplete: 2 }[gate.gate];
   }
   throw new UserError(`Unknown command: ${command}

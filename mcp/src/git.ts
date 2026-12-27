@@ -63,8 +63,9 @@ export class Git {
     return [...new Set(list.split("\0").filter(Boolean))].sort();
   }
 
+  /** Whether this file or folder, or anything in it, came with the repository. Ignores case, as Windows and macOS do. */
   isTracked(rel: string): boolean {
-    return this.#run("ls-files", "-z", "--cached", "--", `:(literal)${rel}`).length > 0;
+    return this.#run("ls-files", "-z", "--cached", "--", `:(icase,literal)${rel}`).length > 0;
   }
 
   /** Path to blob ID for every regular file in a commit. */

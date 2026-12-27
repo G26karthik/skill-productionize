@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -270,4 +270,48 @@ test("python: code under src and in other installed folders is the copy, not the
   writeFileSync(join(root, ".git/info/exclude"), ".venv\n");
   const results = await prove("tests/test_cart.py", [{ finding_id: "total-is-wrong", test_name: "test_sum" }, { finding_id: "tax-is-zero", test_name: "test_tax" }]);
   assert.deepEqual(results.map((r) => r.result), ["proven", "proven"], JSON.stringify(results));
+});
+
+/** Bug, start, fix and test in a package of a larger repository. */
+async function inPackage(t: Parameters<typeof project>[0], base: Record<string, string>, change: Record<string, string>, source: string, testFile: string, name: string, setup?: (root: string) => void) {
+  const root = project(t, { ".gitignore": "node_modules\n.venv\n", ...base });
+  setup?.(root);
+  const { begin, ledger, prove } = tools(root);
+  begin();
+  ledger.save(finding({ files: [source] }));
+  put(root, change);
+  return (await prove(testFile, name))[0]!;
+}
+
+test("a package of a larger repository is tested from its own folder", async (t) => {
+  const js = await inPackage(t, { "package.json": "{}", "packages/api/package.json": '{"name":"api"}', "packages/api/data.json": "[1,2]", "packages/api/cart.mjs": BUG }, {
+    "packages/api/cart.mjs": FIX,
+    "packages/api/test/cart.test.mjs": 'import assert from "node:assert";\nimport { readFileSync } from "node:fs";\nimport { test } from "node:test";\nimport { total } from "../cart.mjs";\ntest("adds", () => assert.equal(total(JSON.parse(readFileSync("data.json", "utf8"))), 3));\n',
+  }, "packages/api/cart.mjs", "packages/api/test/cart.test.mjs", "adds");
+  assert.equal(js.result, "proven", js.detail);
+  const py = await inPackage(t, { "backend/requirements.txt": "", "backend/data.json": "[1, 2]", "backend/app.py": "def total(items):\n    return items[0]\n" }, {
+    "backend/app.py": "def total(items):\n    return sum(items)\n",
+    "backend/tests/test_app.py": "import json, unittest\nfrom app import total\nclass T(unittest.TestCase):\n    def test_adds(self):\n        with open('data.json') as f:\n            self.assertEqual(total(json.load(f)), 3)\n",
+  }, "backend/app.py", "backend/tests/test_app.py", "test_adds");
+  assert.equal(py.result, "proven", py.detail);
+});
+
+test("pytest: a failed setup is not proof, and a test with parameters has a plain name", async (t) => {
+  if (spawnSync(process.platform === "win32" ? "python" : "python3", ["-c", "import pytest"]).status !== 0) return t.skip("no pytest");
+  const base = { "app.py": "def total(items):\n    return items[0]\n" };
+  const fix = "def total(items):\n    return sum(items)\n";
+  const setup = await inPackage(t, base, { "app.py": fix, "test_app.py": "import pytest\nfrom app import total\n@pytest.fixture\ndef ready():\n    assert total([1, 2]) == 3\ndef test_adds(ready):\n    pass\n" }, "app.py", "test_app.py", "test_adds");
+  assert.equal(setup.result, "weak", setup.detail);
+  const many = await inPackage(t, base, { "app.py": fix, "test_app.py": "import pytest\nfrom app import total\n@pytest.mark.parametrize('n', [2, 3])\ndef test_adds(n):\n    assert total([1, n]) == 1 + n\n" }, "app.py", "test_app.py", "test_adds");
+  assert.equal(many.result, "proven", many.detail);
+});
+
+test("pytest tests without pytest get a message that says so", async (t) => {
+  const python = process.platform === "win32" ? "python" : "python3";
+  await assert.rejects(
+    inPackage(t, { "app.py": "x = 1\n" }, { "app.py": "x = 2\n", "test_app.py": "from app import x\ndef test_x():\n    assert x == 2\n" }, "app.py", "test_app.py", "test_x", (root) => {
+      assert.equal(spawnSync(python, ["-m", "venv", "--without-pip", join(root, ".venv")]).status, 0);
+    }),
+    /pytest is not installed/,
+  );
 });

@@ -45,7 +45,19 @@ const findingInput = z.object({
   recommendation: z.string().max(1000).optional().describe("For needs_human: what you would do"),
 });
 
+function newId(title: string, file: string): string {
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40).replace(/-$/, "") || "finding";
+  return `${slug}-${createHash("sha256").update(title + "\0" + file).digest("hex").slice(0, 6)}`;
+}
+
 function toFinding(input: z.infer<typeof findingInput>, ledger: Ledger, root: string, knownAtStart: (rel: string) => boolean): Finding {
+  if (!input.id && input.title && input.files) {
+    // Without an ID it is meant as new. The same finding again is an update; another one must not replace it.
+    const id = newId(input.title, posix.normalize(input.files[0]!.replaceAll("\\", "/")));
+    const known = ledger.all().find((finding) => finding.id === id);
+    if (known && (known.trigger !== input.trigger || known.outcome !== input.outcome)) throw new UserError(`There is already a finding with this title and file: ${id}. Pass that id to update it, or give the new finding another title.`);
+    if (known) return toFinding({ ...input, id }, ledger, root, knownAtStart);
+  }
   const old = input.id ? ledger.get(input.id) : undefined;
   const files = input.files?.map((file) => {
     const rel = posix.normalize(file.replaceAll("\\", "/"));
@@ -62,10 +74,9 @@ function toFinding(input: z.infer<typeof findingInput>, ledger: Ledger, root: st
     throw new UserError(`${input.id ?? input.title ?? "A finding"} needs title, trigger, outcome, severity and files. If you cannot name the trigger and the outcome, it is not a finding.`);
   }
   if (input.status !== "open" && !input.reason && !(input.status === "needs_human" && input.recommendation)) throw new UserError(`${input.id ?? title}: status ${input.status} needs a reason.`);
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40).replace(/-$/, "") || "finding";
   const sameFiles = old && where.join("\0") === old.files.join("\0");
   return {
-    schema: 1, id: old?.id ?? `${slug}-${createHash("sha256").update(title + "\0" + where[0]).digest("hex").slice(0, 6)}`, source: old?.source ?? "review",
+    schema: 1, id: old?.id ?? newId(title, where[0]!), source: old?.source ?? "review",
     ...(old?.rule && { rule: old.rule }), ...(old?.line && { line: old.line }), title, trigger, outcome, severity: level, files: where, status: input.status,
     ...(input.reason && { reason: input.reason }), ...(input.recommendation && { recommendation: input.recommendation }),
     // A proof covers the files it ran with, so it does not survive a change of files.
@@ -76,7 +87,9 @@ function toFinding(input: z.infer<typeof findingInput>, ledger: Ledger, root: st
 function canAsk(server: McpServer, ctx: ServerContext): boolean {
   const envelope = ctx.mcpReq.envelope as Record<string, { elicitation?: unknown } | undefined> | undefined;
   const capabilities = envelope?.[CLIENT_CAPABILITIES_META_KEY] ?? server.server.getClientCapabilities();
-  return capabilities?.elicitation !== undefined;
+  // A client may be able to open links for the user, but not show a form.
+  const elicitation = capabilities?.elicitation as { form?: unknown; url?: unknown } | undefined;
+  return elicitation !== undefined && (elicitation.form !== undefined || elicitation.url === undefined);
 }
 
 export function serverFactory(options: Options): () => McpServer {
@@ -139,7 +152,7 @@ export function serverFactory(options: Options): () => McpServer {
           const { root, git, ledger } = open();
           const notes: string[] = [];
           if (record) {
-            if (!git) notes.push("Not a git repository: prove_fix and the change checks will not work.");
+            if (!git) notes.push("Not a git repository: prove_fix and the change checks will not work. To use them, run git init, commit everything, and scan again.");
             else {
               try {
                 ledger.start(git, listFiles(root, git), restart);
@@ -186,6 +199,8 @@ export function serverFactory(options: Options): () => McpServer {
           const start = git && ledger.hasStart() ? ledger.start(git, []) : undefined;
           const tree = start && git ? git.tree(start.base) : undefined;
           const ready = findings.map((input) => toFinding(input, ledger, root, (rel) => tree?.has(rel) ?? false));
+          const twice = ready.find((finding, index) => ready.findIndex((other) => other.id === finding.id) !== index);
+          if (twice) throw new UserError(`Two findings in this call are both ${twice.id}. Nothing was saved. Give them different titles, or send one of them.`);
           for (const finding of ready) ledger.save(finding);
           const saved = ready.map(({ id, title, status }) => ({ id, title, status }));
           return { content: text(saved.map((s) => `${s.id}: ${s.status}`).join("\n")), structuredContent: { saved } };
@@ -266,7 +281,7 @@ export function serverFactory(options: Options): () => McpServer {
         guarded(() => inTurn(() => {
           const { root, git, ledger } = open();
           const gate = checkGate(root, git, ledger);
-          const evidence = evidenceTable({ ...gate, findings: gate.findings.slice(0, 100) });
+          const evidence = evidenceTable(gate, 100);
           const short = (items: string[]) => [...items.slice(0, 30), ...(items.length > 30 ? [`and ${items.length - 30} more`] : [])];
           const list = (title: string, items: string[]) => (items.length > 0 ? [title, ...short(items).map((item) => `- ${item}`)] : []);
           const count = Object.entries(gate.counts).map(([state, n]) => `${n} ${state.replaceAll("_", " ")}`).join(", ");

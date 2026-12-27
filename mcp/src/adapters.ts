@@ -17,7 +17,7 @@ const quote = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
 const anyOf = (names: string[]) => "(" + names.map(quote).join("|") + ")";
 
 /** Folders from the file up to the root. "" is the root itself. */
-function* above(rel: string): Generator<string> {
+export function* above(rel: string): Generator<string> {
   for (let dir = posix.dirname(rel); ; dir = posix.dirname(dir)) {
     yield dir === "." ? "" : dir;
     if (dir === ".") return;
@@ -51,7 +51,11 @@ function jsRunner(root: string, rel: string, text: string): Runner | null {
   const bin = useVitest ? vitest : jest;
   if (!bin) return null;
   const exe = /^node(\.exe)?$/i.test(basename(process.execPath)) ? process.execPath : program(root, "node");
-  const base = nearest(root, rel, "package.json") ?? "";
+  // The settings of a workspace often sit at its top, and so does the command that runs its tests.
+  const names = useVitest ? /^vite(?:st)?\.config\.\w+$/ : /^jest\.config\.\w+$/;
+  const settings = [...above(rel)].find((dir) =>
+    readdirSync(join(root, dir)).some((name) => names.test(name)) || (!useVitest && readJson(join(root, dir, "package.json"))?.jest !== undefined));
+  const base = settings ?? nearest(root, rel, "package.json") ?? "";
   let count = 0;
   return {
     exe, label: exe + (useVitest ? " (Vitest)" : " (Jest)"),

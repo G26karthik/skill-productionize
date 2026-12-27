@@ -109,7 +109,13 @@ function copyTree(root: string, files: string[], parent: string, name: string): 
 
 const named = (run: TestRun, name: string) => {
   const exact = run.tests.filter((t) => t.name === name);
-  return exact.length > 0 ? exact : run.tests.filter((t) => [".", " > ", "::"].some((mark) => t.name.endsWith(mark + name)));
+  if (exact.length > 0) return exact;
+  const ends = (whole: string) => [".", " > ", "::"].some((mark) => whole.endsWith(mark + name));
+  const partly = run.tests.filter((t) => ends(t.name));
+  if (partly.length > 0) return partly;
+  // pytest adds the parameters: test_total[2]
+  const plain = (t: TestOutcome) => /^([\w.]+)\[.*\]$/s.exec(t.name)?.[1] ?? "";
+  return run.tests.filter((t) => plain(t) === name || ends(plain(t)));
 };
 
 const readIf = (path: string) => (lstatSync(path, { throwIfNoEntry: false }) ? readFileSync(path) : null);
@@ -268,7 +274,7 @@ export async function proveFixes(options: ProveOptions): Promise<{ results: Clai
       const matches = new Set(found.map((name) => name.replace(/\[.*\]$/, "")));
       fullNames.set(test_name, found.length > 0 ? found : [test_name]);
       if (matches.size === 1 || (matches.size === 0 && whole.timed_out)) continue;
-      const listed = names.length > 0 ? ` Tests found: ${names.slice(0, 40).join("; ")}` : ` No test ran. End of the output: ${whole.tail.slice(-800)}`;
+      const listed = names.length > 0 ? ` Tests found: ${names.slice(0, 40).join("; ")}` : ` No test ran. If the project starts its tests in another way, run the test yourself and record the finding as fixed_unproven. End of the output: ${whole.tail.slice(-800)}`;
       throw new UserError(`${matches.size === 0 ? "No test is" : "More than one test is"} called "${test_name}" in ${test}.${listed}`);
     }
 

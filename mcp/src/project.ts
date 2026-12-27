@@ -66,9 +66,11 @@ const NOT_SOURCE = new Set([
   ".git", ".productionize", "node_modules", "vendor", "third_party", "dist", "build", "out", "target", "coverage",
   ".next", ".nuxt", ".venv", "venv", "env", "__pycache__", ".tox", ".mypy_cache", ".gradle", ".idea",
 ]);
-export const isSource = (rel: string) => !rel.split("/").some((part) => NOT_SOURCE.has(part));
+/** Build output at the top of a project. Deeper down, these are ordinary folder names, and git already leaves out what it ignores. */
+const ONLY_AT_TOP = new Set(["build", "out", "target", "coverage", "env"]);
+export const isSource = (rel: string) => !rel.split("/").some((part, depth) => NOT_SOURCE.has(part) && !(depth > 0 && ONLY_AT_TOP.has(part)));
 export const isTest = (rel: string) =>
-  /(^|\/)(tests?|__tests__|spec|testdata|fixtures|[\w.]+\.(Unit|Integration)?Tests?)\//.test(rel) || /(^|\/)(test_[^/]*|[^/]*(_test|_spec|\.test|\.spec|Test|Tests)|tests)\.\w+$/.test(rel);
+  /(^|\/)(tests?|__tests__|spec|testdata|fixtures|[\w.]+\.(Unit|Integration)?Tests?)\//.test(rel) || /(^|\/)(test_[^/]*|[^/]*(_test|_spec|\.test|\.spec)|tests)\.\w+$|Tests?\.(java|kt|kts|scala|groovy|cs|php|swift)$/.test(rel);
 
 /** Lists files when there is no git. Links are not followed. */
 export function walk(root: string, limit: number): string[] {
@@ -84,6 +86,9 @@ export function walk(root: string, limit: number): string[] {
   }
   return files.sort();
 }
+
+/** Very long lines are generated code, and they make regular expressions slow. */
+export const looksGenerated = (text: string) => /[^\n]{4000}/.test(text);
 
 export type TextFile = { text: string } | { skipped: string };
 
@@ -101,7 +106,6 @@ export function readSource(root: string, rel: string, maxBytes = 512 * 1024): Te
   const bytes = readFileSync(full);
   if (bytes.subarray(0, 8192).includes(0)) return { skipped: "binary" };
   const text = bytes.toString("utf8");
-  // Very long lines are generated code, and they make regular expressions slow.
-  if (/[^\n]{4000}/.test(text)) return { skipped: "minified or generated" };
+  if (looksGenerated(text)) return { skipped: "minified or generated" };
   return { text };
 }

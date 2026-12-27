@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { hashFile } from "../src/ledger.ts";
 import { proveFixes } from "../src/prove.ts";
+import { recordCandidates, scan } from "../src/scan.ts";
 import { finding, git, project, put, tools } from "./helpers.ts";
 
 /** The command line, the way a pipeline uses it: commits only, no saved start. */
@@ -118,7 +119,7 @@ test("GitHub gets annotations and a summary that explains the defect", (t) => {
   const gate = cli(root, ["gate", "--github", "--base", "HEAD~1"], { GITHUB_STEP_SUMMARY: summary });
   assert.equal(gate.code, 1);
   assert.match(gate.out, /^::error file=a%2Cb\.py,line=2,title=Remote call without a timeout::.*hangs/m);
-  assert.match(readFileSync(summary, "utf8"), /### Remote call without a timeout[\s\S]*What goes wrong[\s\S]*What to do/);
+  assert.match(readFileSync(summary, "utf8"), /A person can merge anyway[\s\S]*### Remote call without a timeout[\s\S]*What goes wrong[\s\S]*What to do/);
 });
 
 test("a defect that was fixed and merged blocks when it comes back", (t) => {
@@ -183,6 +184,50 @@ test("a changed file that the scan cannot read is named, an old one is not", (t)
   const gate = rerun(root);
   assert.equal(gate.code, 2);
   assert.match(gate.json().gaps.join(), /long\.py, new\.py/);
+});
+
+test("committed scan results for old code do not block, new ones do", (t) => {
+  const root = project(t, { "old.py": "r = requests.get(u)\n", "a.md": "x" });
+  put(root, { "new.py": "s = requests.post(u)\n" });
+  const { ledger, repo } = tools(root);
+  recordCandidates(ledger, scan(root, repo));
+  ledger.save(finding({ id: "imported", status: "candidate", files: ["old.py"] }));
+  commit(root, "commits the findings folder");
+  const gate = rerun(root);
+  assert.deepEqual([gate.code, gate.json().blockers.length, gate.json().existing], [1, 1, 2], gate.out);
+  assert.match(gate.json().blockers[0], /new\.py/);
+});
+
+test("the evidence says when the files are not the commit", async (t) => {
+  const { root } = await fixed(t);
+  assert.deepEqual(rerun(root).json().uncommitted, []);
+  put(root, { "cart.mjs": FIX + "\n", "extra.txt": "x" });
+  rmSync(join(root, "legacy.py"));
+  assert.deepEqual(cli(root, ["gate", "--json"]).json().uncommitted, ["cart.mjs", "extra.txt", "legacy.py"]);
+});
+
+test("a SARIF report makes its folder, and does not follow a link out of the project", (t) => {
+  const root = project(t, { "a.md": "x" });
+  assert.equal(cli(root, ["gate", "--sarif", join(root, "out/deep/r.sarif")]).code, 2);
+  assert.ok(existsSync(join(root, "out/deep/r.sarif")));
+  put(join(root, ".."), { "outside/keep.txt": "mine" });
+  symlinkSync(join(root, "..", "outside"), join(root, "linked"), "junction");
+  assert.equal(cli(root, ["gate", "--sarif", join(root, "linked/r.sarif")]).code, 3);
+  assert.ok(!existsSync(join(root, "../outside/r.sarif")));
+  try {
+    symlinkSync(join(root, "..", "outside", "keep.txt"), join(root, "r.sarif"), "file");
+  } catch {
+    return; // Windows without the right to make file links
+  }
+  cli(root, ["gate", "--sarif", join(root, "r.sarif")]);
+  assert.equal(readFileSync(join(root, "../outside/keep.txt"), "utf8"), "mine");
+});
+
+test("text in a findings file cannot give the CI log a command", (t) => {
+  const root = project(t, { "a.md": "x" });
+  tools(root).ledger.save(finding({ status: "candidate", files: ["x\n::stop-commands::zzz"] }));
+  commit(root, "forged");
+  assert.doesNotMatch(cli(root, ["gate", "--github", "--base", "HEAD~1"], { GITHUB_STEP_SUMMARY: "" }).out, /^::stop-commands/m);
 });
 
 test("a new defect is found behind more than 500 old ones", (t) => {
@@ -317,7 +362,7 @@ test("an empty sandbox setting is an error, not a run without walls", (t) => {
 
 test("a crash is not the same exit code as a blocked gate", (t) => {
   const root = project(t, { "a.md": "x" });
-  assert.equal(cli(root, ["gate", "--sarif", join(root, "no", "such", "folder.sarif")]).code, 3);
+  assert.equal(cli(root, ["gate", "--sarif", root]).code, 3);
 });
 
 test("the action finds something to compare with after a push", { skip: process.platform === "win32" && "bash may be WSL here" }, (t) => {

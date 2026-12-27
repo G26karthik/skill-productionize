@@ -127,3 +127,33 @@ test("the tool list is small and says what each tool may do", async (t) => {
   assert.ok(JSON.stringify(tools).length < 16_000, `tool list is ${JSON.stringify(tools).length} characters`);
   assert.match(client.getInstructions() ?? "", /scan_repo before any change/);
 });
+
+test("two findings never become one", async (t) => {
+  const { call } = await connect(t, project(t, { "cart.mjs": APP }));
+  const other = { ...FINDING, trigger: "A negative price", outcome: "The shop pays the customer" };
+  assert.match((await call("record_finding", { findings: [FINDING, other] })).text, /different titles/);
+  assert.match((await call("check_gate")).text, /no findings/, "nothing was saved");
+  const { id } = (await call("record_finding", { findings: [FINDING] })).data.saved[0];
+  const clash = await call("record_finding", { findings: [other] });
+  assert.equal(clash.error, true);
+  assert.ok(clash.text.includes(id));
+  assert.equal((await call("record_finding", { findings: [{ ...FINDING, status: "dismissed", reason: "x" }] })).data.saved[0].id, id, "the same finding again is an update");
+});
+
+test("the evidence table starts with what was judged, and says what it leaves out", async (t) => {
+  const { call } = await connect(t, project(t, { "cart.mjs": APP, "a.py": Array.from({ length: 101 }, (_, i) => `r = requests.get(u${i})`).join("\n") }));
+  await call("scan_repo");
+  await call("record_finding", { findings: [{ ...FINDING, title: "Zebra" }] });
+  const { evidence_markdown } = (await call("check_gate")).data;
+  assert.match(evidence_markdown, /\|---\|\n\| zebra/);
+  assert.match(evidence_markdown, /2 more findings are not shown/);
+});
+
+test("a client that can only open links is told about --allow-run", async (t) => {
+  const root = project(t, { "cart.mjs": APP, "cart.test.mjs": TEST });
+  const client = new Client({ name: "test", version: "1" }, { capabilities: { elicitation: { url: {} } } });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER, "--root", root], stderr: "ignore" }));
+  t.after(() => client.close());
+  const result = await client.callTool({ name: "prove_fix", arguments: { test_file: "cart.test.mjs", claims: [{ finding_id: "abc", test_name: "adds" }] } });
+  assert.match(JSON.stringify(result.content), /--allow-run/);
+});

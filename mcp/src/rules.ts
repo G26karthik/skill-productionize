@@ -1,7 +1,4 @@
-import { between, languageOf, lineAt, type Language } from "./source.ts";
-
-/** Raise this when a rule starts matching different code. */
-export const RULES_VERSION = 2;
+import { between, languageOf, type Language } from "./source.ts";
 
 export const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 export type Severity = (typeof SEVERITIES)[number];
@@ -44,6 +41,15 @@ const calls = (file: SourceFile, name: RegExp, test: (args: string, bareArgs: st
   });
 
 const MODEL_CALL = /messages\.(create|stream)|completions\.create|responses\.create|generate_?[cC]ontent|generateText|streamText|\binvoke\(|\bmodel\(/;
+/** The code inside a loop, as far as it can be told from brackets or indentation. */
+function loopBody(file: SourceFile, start: number, head: string): string {
+  const from = start + head.length;
+  const near = file.bare.slice(from, from + 1200);
+  if (file.language !== "py") return (head.endsWith("{") && between(file.bare, from - 1)?.slice(0, 1200)) || near;
+  const indent = start - (file.bare.lastIndexOf("\n", start) + 1);
+  const end = near.search(new RegExp("\\n[ \\t]{0," + indent + "}[^\\s]"));
+  return end === -1 ? near : near.slice(0, end);
+}
 const isMigration = (path: string) => /migrat/i.test(path);
 
 export const RULES: Rule[] = [
@@ -118,9 +124,9 @@ export const RULES: Rule[] = [
         py: /^[ \t]*except\b[^\n]*:[ \t]*(?:\n[ \t]+)?(?:pass|continue|\.\.\.)[ \t]*$/gm,
         rb: /\brescue\s+nil\b|^[ \t]*rescue\b(?:[ \t]+(?:StandardError|Exception))?(?:[ \t]*=>[ \t]*\w+)?[ \t]*\n\s*end\b/gm,
         go: /\bif\s+(?:[^{\n]*;\s*)?err\s*!=\s*nil\s*\{\s*\}/g,
-        rs: /\blet\s+_\s*=\s*[^;\n]*\.(?:commit|save|execute|publish|write_all)\s*\([^;\n]*;/g,
+        rs: /\blet\s+_\s*=\s*[^;\n]{0,300}\.(?:commit|save|execute|publish|write_all)\s*\([^;\n]{0,300};/g,
       };
-      const pattern = patterns[file.language] ?? /\bcatch\s*(?:\([^)]*\))?\s*(?:when\s*\([^)]*\)\s*)?\{\s*\}/g;
+      const pattern = patterns[file.language] ?? /\bcatch\s*(?:\([^)]{0,300}\)\s*)?(?:when\s*\([^)]{0,300}\)\s*)?\{\s*\}/g;
       // A comment inside is taken as a reason.
       return all(file.bare, pattern).filter((m) => file.text.slice(m.index, m.index + m[0].length) === m[0]).map((m) => m.index);
     },
@@ -301,15 +307,22 @@ export const RULES: Rule[] = [
     checklist: "llm-agents",
     scanSettles: false,
     languages: ["py", "js"],
-    find: (file) =>
-      all(file.bare, /\bwhile\s*(?:True\s*:|1\s*:|\(\s*(?:true|1)\s*\)\s*\{?)|\bfor\s*\(\s*;\s*;\s*\)\s*\{?/g)
-        .filter((m) => MODEL_CALL.test(file.bare.slice(m.index, m.index + 1200)))
-        .map((m) => m.index),
+    find(file) {
+      const models = all(file.bare, new RegExp(MODEL_CALL, "g")).map((m) => m.index);
+      let next = 0;
+      return all(file.bare, /\bwhile\s*(?:True\s*:|1\s*:|\(\s*(?:true|1)\s*\)\s*\{?)|\bfor\s*\(\s*;\s*;\s*\)\s*\{?/g)
+        .filter((m) => {
+          const from = m.index + m[0].length;
+          while (models[next]! < from) next++;
+          return models[next]! < from + 1200 && models[next]! < from + loopBody(file, m.index, m[0]).length;
+        })
+        .map((m) => m.index);
+    },
     bad: [
       { path: "a.py", text: "while True:\n    r = client.messages.create(model=m, messages=h)\n    if done(r): break\n" },
       { path: "a.ts", text: "for (;;) { const r = await generateText({ model }); if (r.done) break; }" },
     ],
-    good: [{ path: "a.py", text: "for _ in range(MAX_STEPS):\n    r = client.messages.create(model=m)\nwhile True:\n    job = queue.get()\n" }],
+    good: [{ path: "a.py", text: "for _ in range(MAX_STEPS):\n    r = client.messages.create(model=m)\nwhile True:\n    job = queue.get()\n" }, { path: "a.py", text: "class S:\n    def new_key(self):\n        while True:\n            if free(k):\n                return k\n\n    def build(self):\n        return self.model(k)\n" }],
   },
   {
     id: "exception-text-in-reply",
@@ -331,7 +344,7 @@ export const RULES: Rule[] = [
       const own = patterns[file.language];
       if (own) return all(file.bare, own).map((m) => m.index);
       if (file.language === "py") return all(file.bare, /\breturn\b[^\n]*(?:\b(?:repr|str)\(\s*(?:e|ex|err|exc|error)\s*\)|format_exc\(\))/g).map((m) => m.index);
-      return calls(file, /\bres(?:ponse)?\s*(?:\.status\([^)]*\)\s*)?\.(?:json|send|end)\s*\(/g, (_, args) => /\b(?:e|err|error)\.(?:stack|message)\b|String\((?:e|err|error)\)/.test(args));
+      return calls(file, /\bres(?:ponse)?\s*(?:\.status\([^)]{0,300}\)\s*)?\.(?:json|send|end)\s*\(/g, (_, args) => /\b(?:e|err|error)\.(?:stack|message)\b|String\((?:e|err|error)\)/.test(args));
     },
     bad: [
       { path: "a.py", text: 'try:\n    f()\nexcept Exception as e:\n    return 500, {"error": repr(e)}\n' },
@@ -463,14 +476,25 @@ export interface Match {
 }
 
 export function applyRules(file: SourceFile): Match[] {
-  return RULES.filter((rule) => rule.languages.includes(file.language)).flatMap((rule) =>
-    [...new Set(rule.find(file))].sort((a, b) => a - b).map((index) => {
+  const lines = file.text.split("\n");
+  const starts: number[] = [];
+  let offset = 0;
+  for (const line of lines) {
+    starts.push(offset);
+    offset += line.length + 1;
+  }
+  const space = /\s*/y;
+  return RULES.filter((rule) => rule.languages.includes(file.language)).flatMap((rule) => {
+    // Matches come in order, so one walk down the file finds all their lines.
+    let at = 0;
+    return [...new Set(rule.find(file))].sort((a, b) => a - b).map((index) => {
       // Patterns anchored to a line can start on its indentation or line break.
-      const start = index + (/^\s*/.exec(file.text.slice(index))?.[0].length ?? 0);
-      const line = lineAt(file.text, start);
-      return { rule, path: file.path, line, snippet: file.text.split("\n")[line - 1]!.trim().replace(/\s+/g, " ") };
-    }),
-  );
+      space.lastIndex = index;
+      const start = index + space.exec(file.text)![0].length;
+      while (at + 1 < starts.length && starts[at + 1]! <= start) at++;
+      return { rule, path: file.path, line: at + 1, snippet: lines[at]!.trim().replace(/\s+/g, " ") };
+    });
+  });
 }
 
 export { languageOf };

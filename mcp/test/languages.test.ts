@@ -126,6 +126,32 @@ for (const language of LANGUAGES) {
   });
 }
 
+/** A workspace: the tool and its settings sit at the top, the code in a package. */
+async function workspace(t: Parameters<typeof project>[0], files: Record<string, string>, test: string, testFile: string) {
+  const dir = project(t, { ".gitignore": "node_modules\n", "packages/a/src/cart.ts": "export const total = (items: number[]) => items[0];\n", ...files });
+  linkModules(dir);
+  const { begin, ledger, prove } = tools(dir);
+  begin();
+  ledger.save(finding({ files: ["packages/a/src/cart.ts"] }));
+  put(dir, { "packages/a/src/cart.ts": "export const total = (items: number[]) => items.reduce((a, b) => a + b, 0);\n", [testFile]: test });
+  const [result] = await prove(testFile, "adds");
+  assert.equal(result!.result, "proven", result!.detail);
+}
+
+test("Jest and Vitest use the settings at the top of a workspace", async (t) => {
+  const body = 'import { total } from "@a/cart";\ntest("adds", () => expect(total([1, 2])).toBe(3));\n';
+  const own = { "package.json": "{}", "packages/a/package.json": '{"name":"a"}' };
+  await workspace(t, { ...own, "vitest.config.mjs": 'export default { resolve: { alias: { "@a": new URL("./packages/a/src", import.meta.url).pathname.replace(/^\\/(\\w:)/, "$1") } } };\n' }, 'import { expect, test } from "vitest";\n' + body, "packages/a/cart.test.ts");
+  await workspace(t, {
+    ...own, "jest.config.json": JSON.stringify({ moduleNameMapper: { "^@a/(.*)$": "<rootDir>/packages/a/src/$1" }, transform: { "\\.ts$": "<rootDir>/strip.cjs" } }),
+    "strip.cjs": 'module.exports = { process: (code) => ({ code: code.replace(/: number\\[\\]/g, "").replace(/import (\\{.*\\}) from (.*);/g, "const $1 = require($2);").replace(/export const (\\w+)/g, "const $1 = exports.$1") }) };\n',
+  }, body, "packages/a/cart.test.ts");
+});
+
+test("node:test runs through tsx when the project does", (t) =>
+  workspace(t, { "package.json": "{}", "packages/a/package.json": '{"name":"a","type":"module","scripts":{"test":"tsx --test test/*.test.ts"}}' },
+    'import assert from "node:assert";\nimport { test } from "node:test";\nimport { total } from "../src/cart.js";\ntest("adds", () => assert.equal(total([1, 2]), 3));\n', "packages/a/test/cart.test.ts"));
+
 test("a report cannot be imitated by what a test prints", () => {
   assert.deepEqual(readJunit('<testsuite><testcase classname="a.B" name="x &gt; y"><failure type="T&amp;U" message="a > b">no</failure><system-out><![CDATA[</testcase><testcase name="fake" classname="a.B"/>]]></system-out></testcase></testsuite>'), [
     { classname: "a.B", name: "x > y", kind: "failure", type: "T&U" },
