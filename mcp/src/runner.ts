@@ -27,7 +27,10 @@ const PYTHON_DRIVER = `
 import importlib.util, json, os, sys
 root, test, out = sys.argv[1:4]
 wanted = json.loads(sys.argv[4])
-sys.path[:0] = [root, os.path.dirname(test)]
+origin = os.path.normcase(sys.argv[5])
+# An editable install puts folders of the original project on the path. The copy has to come first.
+inside = [p[len(origin) + 1:] for p in sys.path if os.path.normcase(p).startswith(origin + os.sep)]
+sys.path[:0] = [root, os.path.dirname(test)] + [p for p in (os.path.join(root, rel) for rel in ["src", *inside]) if os.path.isdir(p)]
 def chosen(name):
     plain = name.split("[")[0]
     return wanted is None or any(n in (name, plain) or name.endswith("." + n) or plain.endswith("." + n) for n in wanted)
@@ -110,7 +113,7 @@ export function runnerFor(root: string, git: Git, testFile: string): Runner {
         const driver = join(scratch, "driver.py");
         const out = join(scratch, `result-${count++}.json`);
         writeFileSync(driver, PYTHON_DRIVER);
-        const done = await execute(exe, [driver, copy, join(copy, test), out, JSON.stringify(names)], copy, scratch, timeoutMs, signal);
+        const done = await execute(exe, [driver, copy, join(copy, test), out, JSON.stringify(names), root], copy, scratch, timeoutMs, signal);
         return { ...done, tests: readTests(out) };
       },
     };

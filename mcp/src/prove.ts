@@ -1,10 +1,10 @@
-import { copyFileSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { constants, copyFileSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import type { Git } from "./git.ts";
 import { hashFile, hashOf, isFresh, type Ledger, type Proof, untestedLines } from "./ledger.ts";
-import { fileInside, isTest, UserError } from "./project.ts";
-import { codePieces, without } from "./pieces.ts";
+import { fileInside, isInside, isTest, UserError } from "./project.ts";
+import { codePieces, oldCodeNewTests, without } from "./pieces.ts";
 import type { Runner, TestOutcome, TestRun } from "./process.ts";
 
 const MAX_FILES = 20_000;
@@ -44,6 +44,32 @@ export interface ProveOptions {
   onProgress?: (done: number, total: number, message: string) => void;
 }
 
+/**
+ * Links installed packages into a copy. In a workspace, some of them are links back to folders of the project.
+ * Those must lead to the copy, or the test would load the original code and the fix would seem to change nothing.
+ */
+function linkModules(root: string, dir: string, modules: string, target: string, link: (from: string, to: string) => void): void {
+  const entries = readdirSync(modules, { withFileTypes: true }).flatMap((entry) =>
+    entry.name.startsWith("@") && entry.isDirectory() ? readdirSync(join(modules, entry.name), { withFileTypes: true }).map((inner) => ({ name: join(entry.name, inner.name), entry: inner })) : [{ name: entry.name, entry }]);
+  const own = new Map<string, string>();
+  for (const { name, entry } of entries) {
+    if (!entry.isSymbolicLink() || !statSync(join(modules, name), { throwIfNoEntry: false })?.isDirectory()) continue;
+    const real = realpathSync.native(join(modules, name));
+    const rel = relative(root, real);
+    if (!isInside(root, real) || rel.split(sep).includes("node_modules")) continue;
+    // Build output is not copied. A package that needs it can only be used from its original place.
+    const built = readdirSync(real, { withFileTypes: true }).some((e) => e.isDirectory() && !/^(?:\.|node_modules$|coverage$)/.test(e.name) && !lstatSync(join(dir, rel, e.name), { throwIfNoEntry: false }));
+    if (!built && lstatSync(join(dir, rel), { throwIfNoEntry: false })) own.set(name, join(dir, rel));
+  }
+  if (own.size === 0) return link(modules, target);
+  mkdirSync(target);
+  for (const { name, entry } of entries) {
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+    mkdirSync(dirname(join(target, name)), { recursive: true });
+    link(own.get(name) ?? join(modules, name), join(target, name));
+  }
+}
+
 /** Copies the working tree, links installed packages, and returns how to remove it all safely. */
 function copyTree(root: string, files: string[], parent: string, name: string): { dir: string; links: string[] } {
   const dir = join(parent, name);
@@ -57,14 +83,14 @@ function copyTree(root: string, files: string[], parent: string, name: string): 
   for (const rel of files) {
     if (!lstatSync(join(root, rel), { throwIfNoEntry: false })?.isFile()) continue;
     mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    copyFileSync(join(root, rel), join(dir, rel));
+    copyFileSync(join(root, rel), join(dir, rel), constants.COPYFILE_FICLONE); // shares the data where the disk can
     utimesSync(join(dir, rel), now, now); // Windows copies the old time, and build tools would then reuse old results
   }
   for (const manifest of ["package.json", ...files.filter((rel) => rel.endsWith("/package.json"))]) {
     const modules = join(dirname(join(root, manifest)), "node_modules");
     const target = join(dirname(join(dir, manifest)), "node_modules");
     if (!statSync(modules, { throwIfNoEntry: false })?.isDirectory() || lstatSync(target, { throwIfNoEntry: false })) continue;
-    link(realpathSync.native(modules), target);
+    linkModules(root, dir, realpathSync.native(modules), target, link);
   }
   for (const manifest of files.filter((rel) => /(^|\/)composer\.json$/.test(rel))) {
     const vendor = join(dirname(join(root, manifest)), "vendor");
@@ -141,6 +167,14 @@ export async function proveFixes(options: ProveOptions): Promise<{ results: Clai
   const start = ledger.start(git, files);
   const tree = git.tree(start.base);
 
+  /** A file as it was before the fix. When the tests sit in the same file, they stay as they are now. */
+  const originalOf = (rel: string): Buffer | null => {
+    const original = ledger.original(git, start, tree, rel);
+    if (rel !== test || !original) return original;
+    const mixed = oldCodeNewTests(original.toString("utf8").replaceAll("\r\n", "\n"), readFileSync(join(root, rel), "utf8").replaceAll("\r\n", "\n"));
+    return mixed === null ? original : Buffer.from(mixed);
+  };
+
   // Claims about the same files share their test runs. A proof that still holds is not run again.
   const groups = new Map<string, { fixFiles: string[]; claims: Claim[] }>();
   const results: ClaimResult[] = [];
@@ -151,14 +185,11 @@ export async function proveFixes(options: ProveOptions): Promise<{ results: Clai
       results.push({ ...claim, result: "proven", detail: "Proven earlier, and nothing it covers has changed." });
       continue;
     }
-    const fixFiles = finding.files.filter((rel) => !isTest(rel) && rel !== test).sort();
+    const fixFiles = finding.files.filter((rel) => !isTest(rel) && (rel !== test || rel.endsWith(".rs"))).sort();
     const changed = fixFiles.filter((rel) => {
-      const original = ledger.original(git, start, tree, rel);
+      const original = originalOf(rel);
       return (original ? hashOf(original) : null) !== hashFile(root, rel);
     });
-    if (changed.length === 0 && finding.files.includes(test)) {
-      throw new UserError(`The test is in the same file as the fix (${test}), so the fix cannot be taken out without the test. Move the tests to a file of their own. In Rust, write "mod tests;" in the source file and put the tests in tests.rs beside it.`);
-    }
     if (changed.length === 0) {
       throw new UserError(`No file of finding ${finding.id} has changed since the start (${finding.files.join(", ")}). Fix it first, or use record_finding to list the files the fix changed.`);
     }
@@ -190,7 +221,7 @@ export async function proveFixes(options: ProveOptions): Promise<{ results: Clai
     const paths = [...new Set([...groups.values()].filter((group) => group.claims.some((claim) => wins.includes(claim))).flatMap((group) => group.fixFiles))];
     const text = (bytes: Buffer) => bytes.toString("utf8").replaceAll("\r\n", "\n");
     const todo = paths.flatMap((rel) => {
-      const before = ledger.original(git, start, tree, rel);
+      const before = originalOf(rel);
       const after = readIf(join(fixedDir, rel));
       if (!before || !after) return []; // a whole file that is new or gone
       const { lines, pieces } = codePieces(rel, text(before), text(after));
@@ -253,7 +284,7 @@ export async function proveFixes(options: ProveOptions): Promise<{ results: Clai
       const copy = copyTree(root, files, temp, `reverted-${index++}`);
       links.push(...copy.links);
       for (const rel of group.fixFiles) {
-        const original = ledger.original(git, start, tree, rel);
+        const original = originalOf(rel);
         if (original) {
           mkdirSync(dirname(join(copy.dir, rel)), { recursive: true });
           writeFileSync(join(copy.dir, rel), original);
@@ -270,7 +301,7 @@ export async function proveFixes(options: ProveOptions): Promise<{ results: Clai
           for (let i = 0; i < 2 && !reverted[0]?.timed_out; i++) reverted.push(await once(copy.dir, fullNames.get(claim.test_name)!, limit, "Ran one test without the fix"));
         }
         let verdict = judge(claim.test_name, fixed, reverted);
-        const asks = verdict.result === "proven" && group.fixFiles.find((rel) => knowsItIsTested(ledger.original(git, start, tree, rel), readIf(join(fixedCopy.dir, rel))));
+        const asks = verdict.result === "proven" && group.fixFiles.find((rel) => knowsItIsTested(originalOf(rel), readIf(join(fixedCopy.dir, rel))));
         if (asks) verdict = { result: "weak", detail: `The fix in ${asks} asks whether it runs inside a test, so the test does not show what happens in production.` };
         results.push({ ...claim, ...verdict });
         const finding = ledger.get(claim.finding_id);

@@ -1,25 +1,35 @@
+import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import manifest from "../package.json" with { type: "json" };
-import { checkGate, evidenceTable } from "./gate.ts";
+import { checkGate, evidenceTable, isCarried } from "./gate.ts";
 import { Git } from "./git.ts";
-import { Ledger } from "./ledger.ts";
-import { openRoot, UserError } from "./project.ts";
+import { annotations, summary } from "./github.ts";
+import { hashFile, hashOf, Ledger } from "./ledger.ts";
+import { useSandbox } from "./process.ts";
+import { isTest, openRoot, UserError } from "./project.ts";
 import { proveFixes } from "./prove.ts";
 import { runnerFor } from "./runner.ts";
+import { ruleById } from "./rules.ts";
+import { readSarif, writeSarif } from "./sarif.ts";
 import { scan } from "./scan.ts";
 import { serverFactory } from "./server.ts";
 
 const HELP = `productionize ${manifest.version}
 
   productionize [serve]           Run the MCP server on stdin and stdout
-  productionize scan [path]       List candidates. Writes nothing
-  productionize gate              Check the evidence. Exit code 0 passed, 1 blocked, 2 incomplete
+  productionize scan [path]       List candidates and explain them. Writes nothing
+  productionize import <file>     Take the results of another scanner (SARIF) into the findings
+  productionize gate              Check the evidence. Exit code 0 passed, 1 blocked, 2 incomplete, 3 it could not run
 
   --root <folder>    Project folder. Default: CLAUDE_PROJECT_DIR, then the current folder
   --allow-run        Let the server run the project's tests without asking
-  --base <ref>       gate: compare with this commit instead of the saved start (for CI)
-  --rerun-proofs     gate: run every recorded proof again. Needs --allow-run
+  --sandbox <cmd>    Run tests inside this command, for example bwrap. {temp} is the folder with the copies
+  --base <ref>       gate: judge only what changed since the branch left this commit (for CI)
+  --rerun-proofs     gate: run the proofs of this change again. Needs --allow-run
+  --github           gate: annotate the pull request and write the job summary
+  --sarif <file>     gate: also write the findings in SARIF format
   --json             Machine-readable output
 `;
 
@@ -28,7 +38,8 @@ async function main(): Promise<number | undefined> {
     allowPositionals: true,
     options: {
       root: { type: "string" }, "allow-run": { type: "boolean", default: false }, base: { type: "string" }, "rerun-proofs": { type: "boolean", default: false },
-      json: { type: "boolean", default: false }, help: { type: "boolean", default: false }, version: { type: "boolean", default: false },
+      json: { type: "boolean", default: false }, github: { type: "boolean", default: false }, sarif: { type: "string" }, sandbox: { type: "string" },
+      help: { type: "boolean", default: false }, version: { type: "boolean", default: false },
     },
   });
   if (values.help) return void console.log(HELP);
@@ -36,6 +47,7 @@ async function main(): Promise<number | undefined> {
   const folder = values.root ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
   const allowRun = values["allow-run"] || process.env.PRODUCTIONIZE_ALLOW_RUN === "1";
   const [command = "serve", path] = positionals;
+  if (values.sandbox) useSandbox(folder, values.sandbox);
 
   if (command === "serve") {
     serveStdio(serverFactory({ root: folder, allowRun, version: manifest.version }));
@@ -48,29 +60,73 @@ async function main(): Promise<number | undefined> {
     const { matches: _, ...result } = scan(root, git, path);
     if (values.json) console.log(JSON.stringify(result, null, 2));
     else {
-      for (const c of result.candidates) console.log(`${c.file}:${c.line}  [${c.severity}] ${c.title}  (${c.rule})`);
+      for (const [id, group] of Map.groupBy(result.candidates, (c) => c.rule)) {
+        const rule = ruleById.get(id)!;
+        console.log(`${rule.title} [${rule.severity}]\n  What goes wrong: ${rule.risk}\n  What to do: ${rule.fix}`);
+        for (const c of group) console.log(`    ${c.file}:${c.line}`);
+      }
       console.log(`${result.candidates.length} candidates in ${result.files_scanned} files. Read each one; a candidate is not a verdict.${result.incomplete ? ` INCOMPLETE: ${result.incomplete}.` : ""}`);
     }
     return result.incomplete ? 2 : 0;
   }
+  if (command === "import") {
+    if (!path) throw new UserError("Give the SARIF file: productionize import results.sarif");
+    const full = resolve(root, path);
+    const size = statSync(full, { throwIfNoEntry: false })?.size;
+    if (size === undefined) throw new UserError(`File not found: ${path}`);
+    if (size > 50 * 1024 * 1024) throw new UserError("The SARIF file is larger than 50 MB.");
+    const { findings, outside, left_out } = readSarif(root, readFileSync(full, "utf8"));
+    const ledger = new Ledger(root);
+    const known = new Set(ledger.all().map((f) => f.id));
+    const fresh = findings.filter((f) => !known.has(f.id));
+    for (const finding of fresh) ledger.save(finding);
+    console.log(`${findings.length} results read, ${fresh.length} new. Each one is a candidate to judge.${outside ? ` ${outside} outside the project were skipped.` : ""}${left_out ? ` ${left_out} over the limit were left out.` : ""}`);
+    return 0;
+  }
   if (command === "gate") {
     let base: string | undefined;
     if (values.base) {
-      base = git?.commit(values.base) ?? undefined;
-      if (!base) throw new UserError(`No such commit: ${values.base}. In CI, fetch the full history.`);
+      const other = git?.commit(values.base);
+      if (!other) throw new UserError(`No such commit: ${values.base}. In CI, fetch the full history.`);
+      base = git!.mergeBase(other) ?? undefined;
+      if (!base) throw new UserError(`This branch and ${values.base} have no commit in common. In CI, fetch the full history.`);
     }
     const ledger = new Ledger(root, base);
     if (values["rerun-proofs"]) {
       if (!git) throw new UserError("--rerun-proofs needs a git repository.");
       if (!allowRun) throw new UserError("--rerun-proofs runs the project's tests. Add --allow-run.");
-      const byTest = Map.groupBy(ledger.all().filter((f) => f.status !== "dismissed" && f.proof?.result === "proven"), (f) => f.proof!.test_file);
-      for (const [testFile, findings] of byTest) {
+      const tree = base ? git.tree(base) : undefined;
+      const claimed = ledger.all().filter((f) => f.status !== "dismissed" && f.proof?.result === "proven" && !(tree && isCarried(root, tree, f.id)));
+      const refuse = (id: string, detail: string) => {
+        const finding = ledger.get(id);
+        ledger.save({ ...finding, proof: { ...finding.proof!, result: "inconclusive", detail } });
+        console.error(`${id}: inconclusive. ${detail}`);
+      };
+      // Without a change there is nothing to take out, so the claim cannot be checked and does not count.
+      const changed = (rel: string) => {
+        const blob = tree?.get(rel);
+        return !isTest(rel) && hashFile(root, rel) !== (blob ? hashOf(git.blob(blob)) : null);
+      };
+      const here = claimed.filter((f) => !tree || f.files.some(changed));
+      for (const f of claimed) if (!here.includes(f)) refuse(f.id, "Its fix is not part of this change, so the proof could not be run again.");
+      for (const [testFile, findings] of Map.groupBy(here, (f) => f.proof!.test_file)) {
         const claims = findings.map((f) => ({ finding_id: f.id, test_name: f.proof!.test_name }));
-        for (const r of (await proveFixes({ root, git, ledger, runner: runnerFor(root, git, testFile), testFile, claims, timeoutMs: 120_000, force: true })).results) console.error(`${r.finding_id}: ${r.result}. ${r.detail}`);
+        try {
+          for (const r of (await proveFixes({ root, git, ledger, runner: runnerFor(root, git, testFile), testFile, claims, timeoutMs: 120_000, force: true })).results) console.error(`${r.finding_id}: ${r.result}. ${r.detail}`);
+        } catch (error) {
+          if (!(error instanceof UserError)) throw error;
+          for (const f of findings) refuse(f.id, error.message);
+        }
       }
     }
     const gate = checkGate(root, git, ledger);
-    if (values.json) console.log(JSON.stringify(gate, null, 2));
+    if (values.sarif) writeFileSync(resolve(values.sarif), writeSarif(gate, manifest.version));
+    if (values.github) {
+      for (const remark of annotations(gate)) console.log(remark);
+      if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(gate));
+    }
+    // Which code, compared with what, checked by which version: without these the result is no evidence later.
+    if (values.json) console.log(JSON.stringify({ productionize: manifest.version, checked_at: new Date().toISOString(), commit: git?.commit() ?? null, base: base ?? null, ...gate }, null, 2));
     else console.log([...gate.blockers.map((b) => `BLOCKED  ${b}`), ...gate.gaps.map((g) => `GAP      ${g}`), "", evidenceTable(gate)].join("\n"));
     return { passed: 0, blocked: 1, incomplete: 2 }[gate.gate];
   }

@@ -49,11 +49,24 @@ export function listFiles(root: string, git: Git | null): string[] {
   return git ? git.files() : walk(root, MAX_FILES);
 }
 
-/** Same code gives the same ID, even when lines above it move. */
-function fingerprint(match: Match, occurrence: number): string {
-  const hash = createHash("sha256").update([match.rule.id, match.path, match.snippet, occurrence].join("\0")).digest("hex");
-  return `${match.rule.id}-${hash.slice(0, 8)}`;
+/** Gives each match an ID. Same code gives the same ID, even when lines above it move. */
+function identify(matches: Match[]): Map<string, Match> {
+  const seen = new Map<string, number>();
+  return new Map(matches.map((match) => {
+    const key = [match.rule.id, match.path, match.snippet].join("\0");
+    const occurrence = (seen.get(key) ?? 0) + 1;
+    seen.set(key, occurrence);
+    return [`${match.rule.id}-${createHash("sha256").update(`${key}\0${occurrence}`).digest("hex").slice(0, 8)}`, match];
+  }));
 }
+
+const matchesIn = (rel: string, text: string) => {
+  const language = languageOf(rel);
+  return language === "other" ? [] : applyRules({ path: rel, language, text, ...mask(text, language) });
+};
+
+/** IDs of the candidates in one text, for example an earlier version of a file. */
+export const candidateIds = (rel: string, text: string) => identify(matchesIn(rel, text));
 
 export function scan(root: string, git: Git | null, folder = ""): Scan {
   const scope = path.normalize(folder.replaceAll("\\", "/")).replace(/^\.?\/?$|\/$/g, "");
@@ -65,7 +78,6 @@ export function scan(root: string, git: Git | null, folder = ""): Scan {
   const result: Scan = {
     candidates: [], matches: new Map(), languages: {}, signals: [], suggested_tier: 0, files_scanned: 0, skipped: {}, incomplete: null,
   };
-  const seen = new Map<string, number>();
   const found: Match[] = [];
   for (const rel of wanted.slice(0, MAX_FILES)) {
     if (Date.now() > deadline) {
@@ -96,12 +108,7 @@ export function scan(root: string, git: Git | null, folder = ""): Scan {
   // Old migrations have already run. Only the newest three in a folder can still be changed.
   const newest = (rel: string) =>
     wanted.filter((other) => path.dirname(other) === path.dirname(rel) && path.extname(other) === path.extname(rel)).slice(-3).includes(rel);
-  for (const match of found) {
-    if (match.rule.id === "breaking-migration" && !newest(match.path)) continue;
-    const key = [match.rule.id, match.path, match.snippet].join("\0");
-    const occurrence = (seen.get(key) ?? 0) + 1;
-    seen.set(key, occurrence);
-    const id = fingerprint(match, occurrence);
+  for (const [id, match] of identify(found.filter((match) => match.rule.id !== "breaking-migration" || newest(match.path)))) {
     result.matches.set(id, match);
     result.candidates.push({ id, rule: match.rule.id, title: match.rule.title, severity: match.rule.severity, file: match.path, line: match.line });
   }

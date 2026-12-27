@@ -32,13 +32,32 @@ jobs:
       - run: npm run typecheck
       # The Linux image has every other language that prove_fix supports.
       - if: runner.os == 'Linux'
-        run: sudo gem install rspec --version 3.13.1 --no-document
+        run: |
+          sudo gem install rspec --version 3.13.1 --no-document
+          sudo apt-get install --yes --quiet bubblewrap
+          sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm test
         env:
           REQUIRE_LANGUAGES: ${{ runner.os == 'Linux' && '1' || '' }}
       - name: The committed bundle matches the source
         if: runner.os == 'Linux'
         run: git diff --exit-code -- dist
+
+  # The project's own action, on its own pull requests.
+  gate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: ./
 
   fixtures:
     runs-on: ubuntu-latest

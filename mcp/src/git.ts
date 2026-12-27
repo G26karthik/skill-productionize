@@ -48,6 +48,15 @@ export class Git {
     }
   }
 
+  /** Where the current commit and another one parted, or null when they share no history. */
+  mergeBase(commit: string): string | null {
+    try {
+      return this.#run("merge-base", commit, "HEAD").toString().trim() || null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Tracked files plus new files that are not ignored. */
   files(): string[] {
     const list = this.#run("ls-files", "-z", "--cached", "--others", "--exclude-standard").toString();

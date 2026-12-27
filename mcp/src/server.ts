@@ -11,6 +11,7 @@ import { Git } from "./git.ts";
 import { type Finding, FINDING_ID, Ledger } from "./ledger.ts";
 import { estimateLoad, QUANTITIES, type Quantity } from "./load.ts";
 import { openRoot, UserError } from "./project.ts";
+import { sandboxed } from "./process.ts";
 import { proveFixes } from "./prove.ts";
 import { SEVERITIES } from "./rules.ts";
 import { runnerFor } from "./runner.ts";
@@ -224,7 +225,7 @@ export function serverFactory(options: Options): () => McpServer {
               return inputRequired({
                 inputRequests: {
                   approve: inputRequired.elicit({
-                    message: `Productionize wants to run tests from this project (first: ${test_file}) with ${runner.label}. They run on temporary copies, but with your rights: they can read files and use the network. This allows such tests until the server stops.`,
+                    message: `Productionize wants to run tests from this project (first: ${test_file}) with ${runner.label}. ${sandboxed() ? "They run on temporary copies, inside the sandbox command you set." : "They run on temporary copies, but with your rights: they can read files and use the network."} This allows such tests until the server stops.`,
                     requestedSchema: z.object({ allow: z.boolean().meta({ title: "Allow this project's tests to run" }) }),
                   }),
                 },

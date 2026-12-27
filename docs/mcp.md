@@ -67,21 +67,84 @@ and the fix is recorded as unproven.
 
 ## In CI
 
+On GitHub, with the action in this repository:
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  productionize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: G26karthik/skill-productionize@v3.2.0
+        # with:
+        #   rerun-proofs: true
+```
+
+It remarks on the lines of the pull request and writes a summary that says what sets each defect off, what goes wrong and what to do.
+
+**It judges only what the pull request changes.** Old candidates and findings that were merged before are counted, not judged, so you can
+switch it on in an old project. A new candidate has to be judged, and a new finding needs a proof or a person. In a pull request, a weaker test is a remark,
+unless a proof rests on that test.
+
+**`rerun-proofs`** runs the proofs of this change again, so an edited findings file does not help. That runs code from the pull request. Install
+the project's packages first, and leave it off where that code can reach secrets, as with `pull_request_target`.
+
+Anywhere else, run the command:
+
 ```bash
 node mcp/dist/productionize.mjs gate --base origin/main --rerun-proofs --allow-run
 ```
 
-This runs every recorded proof again, so an edited ledger does not help. Exit code 0 means passed, 1 blocked and 2
-incomplete. Fetch the full git history first. Do not use it on pull requests from strangers with secrets in the
-environment: it runs their tests.
+| Exit code | Meaning |
+|---|---|
+| 0 | passed |
+| 1 | blocked |
+| 2 | incomplete: remarks, nothing that blocks |
+| 3 | it could not run |
 
-`productionize.mjs scan` lists candidates and writes nothing.
+It needs the full git history and changes no file. `--json` gives the full evidence with commit, base, time and version, to keep with a release. `--sarif <file>` writes the
+findings for GitHub code scanning, which is free for public repositories and part of a paid plan for private ones.
+
+`productionize.mjs scan` lists candidates, explains them and writes nothing.
+
+## With other scanners
+
+Secrets, dependencies and workflows need tools of their own. Run the ones you like and import their results. Each becomes a candidate that has to be judged:
+
+```bash
+zizmor --offline --format=sarif . > zizmor.sarif
+node mcp/dist/productionize.mjs import zizmor.sarif
+```
+
+Any tool that writes SARIF 2.1.0 works. Good ones are [betterleaks](https://github.com/betterleaks/betterleaks) for secrets (the successor of gitleaks, which now gets security fixes only),
+[osv-scanner](https://github.com/google/osv-scanner) for dependencies, [zizmor](https://github.com/zizmorcore/zizmor) for workflows and [Opengrep](https://github.com/opengrep/opengrep) for code. Only
+rule names and places are kept, because messages can hold secrets. The import was tried with zizmor.
+
+## In a sandbox
+
+Tests run with your rights. To take those away, start the server or the gate with `--sandbox` and a command that builds the walls. If the command
+is missing or fails, no test runs. On Linux with [bubblewrap](https://github.com/containers/bubblewrap), this gives no network and a read-only disk:
+
+```bash
+--sandbox "bwrap --ro-bind / / --dev /dev --proc /proc --bind {temp} {temp} --unshare-net --die-with-parent"
+```
+
+`{temp}` is the folder with the copies. Tools that write a cache need that folder too, for example `--bind /home/me/.cache/go-build /home/me/.cache/go-build`. For names with
+spaces, give a JSON list. bubblewrap and `sandbox-exec` on macOS are tested with `node:test`. Other tools and [sandbox-runtime](https://github.com/anthropics/sandbox-runtime) should work and are not tested.
 
 ## Releasing a new version
 
 1. Set the version in `mcp/package.json`, `mcp/manifest.json`, `plugin.json`, `.claude-plugin/plugin.json` and `SKILL.md`.
 2. Run `npm test` in `mcp/` and commit, including `mcp/dist`.
-3. Push a tag such as `v3.1.0`. The release workflow tests again, creates the GitHub release with `productionize.mcpb`, and
+3. Set the action's version in this file, and push a tag such as `v3.2.0`. The release workflow tests again, creates the GitHub release with `productionize.mcpb`, and
    publishes to the [MCP Registry](https://modelcontextprotocol.io/registry/quickstart.md). It logs in with GitHub's short-lived identity, so there is
    no token to store.
 

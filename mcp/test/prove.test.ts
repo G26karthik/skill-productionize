@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -214,11 +215,59 @@ test("a fix that asks whether it is being tested is only weak evidence", async (
   assert.match(result.detail, /cart\.mjs asks/);
 });
 
-test("a test inside the fixed file is refused with a way out", async (t) => {
-  const root = project(t, { "Cargo.toml": '[package]\nname = "x"\nversion = "0.1.0"\n', "src/lib.rs": "pub fn f() -> i32 { 1 }\n" });
-  const { begin, ledger, prove } = tools(root);
+test("rust: unit tests inside the fixed file stay when the fix is taken out", async (t) => {
+  if (!findProgram(tmpdir(), "cargo")) return t.skip("cargo is not installed");
+  const code = (body: string, label: string, tests: string) => `pub fn total(items: &[i32]) -> i32 {\n    ${body}\n}\n\npub fn label() -> &'static str { "${label}" } // '{'\n${tests}`;
+  const block = (more: string) => `\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn one() { assert_eq!(total(&[1]), 1); }\n${more}}\n`;
+  const root = project(t, { "Cargo.toml": '[package]\nname = "x"\nversion = "0.1.0"\nedition = "2021"\n', "src/lib.rs": code("items[0]", "a", block("")) });
+  const { begin, ledger, proveAll } = tools(root);
   begin();
   ledger.save(finding({ files: ["src/lib.rs"] }));
-  put(root, { "src/lib.rs": "pub fn f() -> i32 { 2 }\n#[cfg(test)]\nmod tests { #[test] fn two() { assert_eq!(super::f(), 2); } }\n" });
-  await assert.rejects(prove("src/lib.rs", "two"), findProgram(root, "cargo") ? /mod tests;/ : /cargo was not found/);
+  put(root, { "src/lib.rs": code("items.iter().sum()", "b", block("\n    #[test]\n    fn two() { assert_eq!(total(&[1, 2]), 3); }\n\n    #[test]\n    fn none() { assert_eq!(total(&[]), 0); }\n")) });
+  const { results, parts } = await proveAll("src/lib.rs", ["two", "none", "one"].map((test_name) => ({ finding_id: "total-is-wrong", test_name })), 240_000);
+  assert.deepEqual(results.map((r) => r.result), ["proven", "weak", "not_proven"], JSON.stringify(results));
+  assert.deepEqual(parts?.untested, ["src/lib.rs:5"]);
+});
+
+test("in a workspace, the fixed package is the one that runs", async (t) => {
+  const root = project(t, {
+    ".gitignore": "node_modules\ndist\n", "package.json": '{"workspaces":["packages/*"]}',
+    "packages/cart/package.json": '{"name":"@shop/cart","type":"module","exports":"./index.js"}', "packages/cart/index.js": BUG,
+    "packages/built/package.json": '{"name":"built","type":"module","exports":"./dist/index.js"}',
+    "packages/app/package.json": '{"name":"app","type":"module"}',
+  });
+  put(root, { "node_modules/dep/index.js": "module.exports = 7;", "packages/built/dist/index.js": "export default 1;" });
+  mkdirSync(join(root, "node_modules/@shop"));
+  symlinkSync(join(root, "packages/cart"), join(root, "node_modules/@shop/cart"), "junction");
+  symlinkSync(join(root, "packages/built"), join(root, "node_modules/built"), "junction");
+  const { begin, ledger, prove } = tools(root);
+  begin();
+  ledger.save(finding({ files: ["packages/cart/index.js"] }));
+  put(root, {
+    "packages/cart/index.js": FIX,
+    "packages/app/cart.test.js": 'import assert from "node:assert";\nimport { test } from "node:test";\nimport dep from "dep";\nimport built from "built";\nimport { total } from "@shop/cart";\ntest("adds", () => { if (dep !== 7 || built !== 1) throw new Error("wrong package"); assert.equal(total([1, 2]), 3); });\n',
+  });
+  const [result] = await prove("packages/app/cart.test.js", "adds");
+  assert.equal(result!.result, "proven", result!.detail);
+  assert.ok(existsSync(join(root, "packages/built/dist/index.js")) && existsSync(join(root, "node_modules/@shop/cart/index.js")), "the clean-up followed no link");
+});
+
+test("python: code under src and in other installed folders is the copy, not the original", async (t) => {
+  const root = project(t, { "src/cart/__init__.py": "def total(items):\n    return items[0]\n", "libs/tax/tax.py": "def tax(n):\n    return 0\n" });
+  const { begin, ledger, prove } = tools(root);
+  begin();
+  ledger.save(finding({ files: ["src/cart/__init__.py"] }));
+  ledger.save(finding({ id: "tax-is-zero", files: ["libs/tax/tax.py"] }));
+  put(root, {
+    "src/cart/__init__.py": "def total(items):\n    return sum(items)\n", "libs/tax/tax.py": "def tax(n):\n    return n / 10\n",
+    "tests/test_cart.py": "import unittest\nfrom cart import total\nfrom tax import tax\n\nclass T(unittest.TestCase):\n    def test_sum(self):\n        self.assertEqual(total([1, 2]), 3)\n    def test_tax(self):\n        self.assertEqual(tax(10), 1)\n",
+  });
+  // An editable install adds the original folders to the path, through a file in site-packages.
+  const exe = findProgram(root, "python3", "python")!;
+  execFileSync(exe, ["-m", "venv", "--without-pip", join(root, ".venv")]);
+  const site = execFileSync(join(root, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python"), ["-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"], { encoding: "utf8" }).trim();
+  writeFileSync(join(site, "app.pth"), [join(root, "src"), join(root, "libs", "tax")].join("\n") + "\n");
+  writeFileSync(join(root, ".git/info/exclude"), ".venv\n");
+  const results = await prove("tests/test_cart.py", [{ finding_id: "total-is-wrong", test_name: "test_sum" }, { finding_id: "tax-is-zero", test_name: "test_tax" }]);
+  assert.deepEqual(results.map((r) => r.result), ["proven", "proven"], JSON.stringify(results));
 });
