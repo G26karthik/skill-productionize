@@ -77,6 +77,19 @@ export class Git {
     return tree;
   }
 
+  /** New path to old path, for files that were moved between a commit and HEAD. */
+  renames(from: string): Map<string, string> {
+    const parts = this.#run("diff-tree", "-r", "-z", "-M", "--relative", "--name-status", "--diff-filter=R", from, "HEAD").toString().split("\0");
+    const moved = new Map<string, string>();
+    for (let i = 0; i + 2 < parts.length; i += 3) moved.set(parts[i + 2]!, parts[i + 1]!);
+    return moved;
+  }
+
+  /** Where the project lies in the repository: "" at the top, or for example "app/". */
+  prefix(): string {
+    return this.#run("rev-parse", "--show-prefix").toString().trim();
+  }
+
   blob(id: string): Buffer {
     return this.#run("cat-file", "blob", id);
   }

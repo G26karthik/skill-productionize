@@ -278,7 +278,12 @@ export async function proveFixes(options: ProveOptions): Promise<{ results: Clai
     let index = 0;
     for (const group of groups.values()) {
       if (Date.now() - began > MAX_CALL_MS) {
-        results.push(...group.claims.map((claim) => ({ ...claim, result: "inconclusive" as const, detail: "Not tried: this call used its 10 minutes. Call prove_fix again for these." })));
+        const verdict = { result: "inconclusive" as const, detail: "Not tried: this call used its 10 minutes. Call prove_fix again for these." };
+        for (const claim of group.claims) {
+          results.push({ ...claim, ...verdict });
+          const finding = ledger.get(claim.finding_id);
+          if (options.force && finding.proof) ledger.save({ ...finding, proof: { ...finding.proof, ...verdict } });
+        }
         continue;
       }
       const copy = copyTree(root, files, temp, `reverted-${index++}`);

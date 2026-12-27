@@ -147,7 +147,8 @@ counts as proof. Processes that detach themselves on Windows may outlive a test.
 - Compiled languages cost more: every copy is built, so a Gradle proof takes a minute or more. Rust copies share the build of their dependencies.
 - Packages have to be downloaded already. Go, Rust, Maven and Gradle run offline; `dotnet` may contact its package source.
 - In a JavaScript workspace, a package with build output (a `dist` folder that git ignores) is used from its original place, so a fix in it shows as not proven.
-- A finding that was merged is not checked again. The test that came with it stays in the project and runs with the others.
+- A finding that was merged is not checked again, except that its pattern blocks when the scan sees it return. The test that came with it stays in the project and runs with the others.
+- A file that is moved and more than half rewritten in one pull request counts as new.
 - Lines in a new or deleted file are not taken apart.
 - Projects over 20,000 files or 500 MB can be scanned by folder but not proven.
 - Codex and Cursor plugins start servers without saying which project is open, so there the server is added by

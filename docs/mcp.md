@@ -91,8 +91,9 @@ jobs:
 It remarks on the lines of the pull request and writes a summary that says what sets each defect off, what goes wrong and what to do.
 
 **It judges only what the pull request changes.** Old candidates and findings that were merged before are counted, not judged, so you can
-switch it on in an old project. A new candidate has to be judged, and a new finding needs a proof or a person. In a pull request, a weaker test is a remark,
-unless a proof rests on that test.
+switch it on in an old project. A new candidate has to be judged. A new finding of high or critical severity needs a proof, or a person who
+merges it anyway; without one the check is red. A defect that was fixed and comes back counts as new. In a pull request, a weaker test is a remark,
+unless a proof rests on that test. Changed files that are too large to scan are named, so that you can read them yourself.
 
 **`rerun-proofs`** runs the proofs of this change again, so an edited findings file does not help. That runs code from the pull request. Install
 the project's packages first, and leave it off where that code can reach secrets, as with `pull_request_target`.
@@ -147,8 +148,7 @@ spaces, give a JSON list. bubblewrap and `sandbox-exec` on macOS are tested with
 3. Set the action's version in this file, and push a tag such as `v3.2.0`. The release workflow tests again, creates the GitHub release with `productionize.mcpb`, and
    publishes to the [MCP Registry](https://modelcontextprotocol.io/registry/quickstart.md). It logs in with GitHub's short-lived identity, so there is
    no token to store.
-
 4. Run `directory/build.sh && git push origin claude-directory`. This refreshes the skill-only edition that the Claude plugin directory follows.
    The directory takes local MCP servers only from Verified organizations, so that edition has no server.
 
-GitHub Marketplace takes Actions and Apps, not MCP servers. The `gate` command is what a future Action would run.
+GitHub Marketplace takes Actions and Apps, not MCP servers. `action.yml` could be listed there; that has to be done by hand on the release page.

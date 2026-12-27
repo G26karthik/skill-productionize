@@ -4,10 +4,10 @@ import { type Gate, evidenceTable, type Judged } from "./gate.ts";
 const escape = (text: string) => text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
 const property = (text: string) => escape(text).replaceAll(":", "%3A").replaceAll(",", "%2C");
 
-/** Remarks on the lines of a pull request. */
-export function annotations(gate: Gate): string[] {
+/** Remarks on the lines of a pull request. `prefix` is the project's folder in the repository. */
+export function annotations(gate: Gate, prefix = ""): string[] {
   const remark = (f: Judged) =>
-    "::" + (f.blocks ? "error" : "warning") + " file=" + property(f.files[0]!) + ",line=" + (f.line ?? 1) + ",title=" + property(f.title) + "::" +
+    "::" + (f.blocks ? "error" : "warning") + " file=" + property(prefix + f.files[0]!) + ",line=" + (f.line ?? 1) + ",title=" + property(f.title) + "::" +
     escape([f.outcome, f.advice, f.blocks ? "This finding " + f.blocks + "." : f.note].filter(Boolean).join(" ").replace(/\s+/g, " "));
   const shown = gate.findings.filter((f) => f.blocks || f.state === "open" || f.state === "unproven");
   const told = new Set(shown.map((f) => f.id + " " + f.blocks));

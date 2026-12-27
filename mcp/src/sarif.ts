@@ -35,12 +35,14 @@ export function readSarif(root: string, text: string): Imported {
   }
   const found = new Map<string, Finding>();
   const seen = new Map<string, number>();
+  const linesOf = new Map<string, string[] | null>();
   let outside = 0;
   let leftOut = 0;
   for (const run of runs) {
     const tool = plain(run?.tool?.driver?.name, "scanner");
     const rules: any[] = Array.isArray(run?.tool?.driver?.rules) ? run.tool.driver.rules : [];
     for (const result of Array.isArray(run?.results) ? run.results : []) {
+      if (typeof result !== "object" || result === null) continue;
       if ((result.kind ?? "fail") !== "fail" || result.suppressions?.length > 0 || result.baselineState === "absent") continue;
       const rule = rules[result.ruleIndex ?? result.rule?.index] ?? rules.find((r) => r?.id === result.ruleId);
       const id0 = plain(result.ruleId ?? result.rule?.id ?? rule?.id, "unnamed-rule");
@@ -53,8 +55,12 @@ export function readSarif(root: string, text: string): Imported {
         continue;
       }
       const line = Number.isInteger(place.region?.startLine) && place.region.startLine > 0 ? place.region.startLine : 1;
-      const source = readSource(root, file);
-      const code = "text" in source ? (source.text.split("\n")[line - 1] ?? "").trim().replace(/\s+/g, " ") : String(line);
+      if (!linesOf.has(file)) {
+        const source = readSource(root, file);
+        linesOf.set(file, "text" in source ? source.text.split("\n") : null);
+      }
+      const lines = linesOf.get(file);
+      const code = lines ? (lines[line - 1] ?? "").trim().replace(/\s+/g, " ") : String(line);
       const key = [tool, name, file, code].join("|");
       const occurrence = (seen.get(key) ?? 0) + 1;
       seen.set(key, occurrence);
@@ -80,7 +86,8 @@ function severityOf(result: any, rule: any): Severity {
   // GitHub's convention for security rules: a number from 0 to 10.
   const score = Number(rule?.properties?.["security-severity"]);
   if (score > 0) return score >= 9 ? "critical" : score >= 7 ? "high" : score >= 4 ? "medium" : "low";
-  return LEVELS[result.level ?? rule?.defaultConfiguration?.level ?? "warning"] ?? "medium";
+  const level = String(result.level ?? rule?.defaultConfiguration?.level ?? "warning");
+  return Object.hasOwn(LEVELS, level) ? LEVELS[level]! : "medium";
 }
 
 function inProject(root: string, uri: unknown): string | null {
@@ -94,8 +101,8 @@ function inProject(root: string, uri: unknown): string | null {
 
 const SHOWN = new Set<Judged["state"]>(["unjudged", "open", "needs_human", "unproven", "stale_proof"]);
 
-/** The findings that still need someone, with the fields GitHub code scanning asks for. */
-export function writeSarif(gate: Gate, version: string): string {
+/** The findings that still need someone, with the fields GitHub code scanning asks for. `prefix` is the project's folder in the repository. */
+export function writeSarif(gate: Gate, version: string, prefix = ""): string {
   const shown = gate.findings.filter((f) => SHOWN.has(f.state));
   const ruleOf = (f: Judged) => /^(.+)-[0-9a-f]{8}$/.exec(f.id)?.[1] ?? f.id;
   const levels: Record<Severity, string> = { critical: "error", high: "error", medium: "warning", low: "note" };
@@ -104,7 +111,7 @@ export function writeSarif(gate: Gate, version: string): string {
   }));
   const results = shown.map((f) => ({
     ruleId: ruleOf(f), level: levels[f.severity], message: { text: f.title + ". " + f.outcome + (f.blocks ? " This finding " + f.blocks + "." : "") },
-    locations: [{ physicalLocation: { artifactLocation: { uri: f.files[0]!.split("/").map(encodeURIComponent).join("/") }, region: { startLine: f.line ?? 1, startColumn: 1, endLine: f.line ?? 1, endColumn: 2 } } }],
+    locations: [{ physicalLocation: { artifactLocation: { uri: (prefix + f.files[0]!).split("/").map(encodeURIComponent).join("/") }, region: { startLine: f.line ?? 1, startColumn: 1, endLine: f.line ?? 1, endColumn: 2 } } }],
     partialFingerprints: { "productionize/v1": f.id },
   }));
   return JSON.stringify({

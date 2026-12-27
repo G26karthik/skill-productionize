@@ -36687,8 +36687,10 @@ function openRoot(dir) {
 }
 function fileInside(root, path2) {
   let full;
+  const asked = resolve(root, path2);
+  if (asked.startsWith("\\\\") && parse3(asked).root.toLowerCase() !== parse3(root).root.toLowerCase()) throw new UserError(`Outside the project: ${path2}. Only files in the project can be used.`);
   try {
-    full = realpathSync.native(resolve(root, path2));
+    full = realpathSync.native(asked);
   } catch {
     throw new UserError(`No such file in the project: ${path2}. Use a path relative to the project root.`);
   }
@@ -36832,6 +36834,17 @@ var Git = class _Git {
       if (match) tree.set(match[2], match[1]);
     }
     return tree;
+  }
+  /** New path to old path, for files that were moved between a commit and HEAD. */
+  renames(from) {
+    const parts = this.#run("diff-tree", "-r", "-z", "-M", "--relative", "--name-status", "--diff-filter=R", from, "HEAD").toString().split("\0");
+    const moved = /* @__PURE__ */ new Map();
+    for (let i = 0; i + 2 < parts.length; i += 3) moved.set(parts[i + 2], parts[i + 1]);
+    return moved;
+  }
+  /** Where the project lies in the repository: "" at the top, or for example "app/". */
+  prefix() {
+    return this.#run("rev-parse", "--show-prefix").toString().trim();
   }
   blob(id) {
     return this.#run("cat-file", "blob", id);
@@ -37526,7 +37539,7 @@ var matchesIn = (rel, text2) => {
   return language === "other" ? [] : applyRules({ path: rel, language, text: text2, ...mask(text2, language) });
 };
 var candidateIds = (rel, text2) => identify(matchesIn(rel, text2));
-function scan(root, git, folder = "") {
+function scan(root, git, folder = "", first) {
   const scope = path.normalize(folder.replaceAll("\\", "/")).replace(/^\.?\/?$|\/$/g, "");
   if (scope.startsWith("..") || path.isAbsolute(scope)) throw new UserError("path must be a folder or file inside the project, relative to its root.");
   const wanted = listFiles(root, git).filter((rel) => isSource(rel) && (!scope || rel === scope || rel.startsWith(scope + "/")));
@@ -37540,17 +37553,23 @@ function scan(root, git, folder = "") {
     suggested_tier: 0,
     files_scanned: 0,
     skipped: {},
-    incomplete: null
+    incomplete: null,
+    unread: []
   };
   const found = [];
-  for (const rel of wanted.slice(0, MAX_FILES)) {
+  const ordered = first ? [...wanted.filter((rel) => first.has(rel)), ...wanted.filter((rel) => !first.has(rel))] : wanted;
+  const unread = (files) => result.unread.push(...files.filter((rel) => languageOf(rel) !== "other" && !isTest(rel)));
+  unread(ordered.slice(MAX_FILES));
+  for (const [index, rel] of ordered.slice(0, MAX_FILES).entries()) {
     if (Date.now() > deadline) {
+      unread(ordered.slice(index, MAX_FILES));
       result.incomplete = `stopped after ${MAX_MS / 1e3} seconds; scan one folder at a time with path`;
       break;
     }
     const file2 = readSource(root, rel);
     if ("skipped" in file2) {
       result.skipped[file2.skipped] = (result.skipped[file2.skipped] ?? 0) + 1;
+      if (file2.skipped !== "missing") unread([rel]);
       continue;
     }
     result.files_scanned++;
@@ -37575,7 +37594,7 @@ function scan(root, git, folder = "") {
   }
   const order = { critical: 0, high: 1, medium: 2, low: 3 };
   result.candidates.sort((a, b) => order[a.severity] - order[b.severity] || a.file.localeCompare(b.file) || a.line - b.line);
-  if (result.candidates.length > MAX_CANDIDATES) {
+  if (!first && result.candidates.length > MAX_CANDIDATES) {
     result.candidates.length = MAX_CANDIDATES;
     result.incomplete ??= `more than ${MAX_CANDIDATES} candidates; scan one folder at a time with path`;
   }
@@ -37606,6 +37625,7 @@ function recordCandidates(ledger, result) {
 
 // src/gate.ts
 var STATES = ["proven", "settled_by_scan", "unproven", "stale_proof", "open", "unjudged", "needs_human", "dismissed"];
+var MAX_COMPARED = 5 * 1024 * 1024;
 var SUPPRESSION = /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo)\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
 var ASSERTION = /\b[aA]ssert\w*\b|\bt\.(?:Error|Fatal)f?\(|\.Should\(|\bmust_\w+|\bexpect\s*\(|\brequire\.\w+\(/g;
 function judge(finding, live, root) {
@@ -37635,28 +37655,39 @@ var BLOCKS = {
   dismissed: "was dismissed; a person should confirm that"
 };
 function checkGate(root, git, ledger) {
-  const current = scan(root, git);
-  const live = new Set(current.matches.keys());
   const all2 = ledger.all();
   const baseTree = git && ledger.base ? git.tree(ledger.base) : void 0;
+  const renames = baseTree ? git.renames(ledger.base) : /* @__PURE__ */ new Map();
+  const files = listFiles(root, git);
+  const changed = baseTree && new Set(files.filter((rel) => {
+    const stat = lstatSync3(join3(root, rel), { throwIfNoEntry: false });
+    const blob = baseTree.get(rel);
+    return stat?.isFile() && (!blob || stat.size <= MAX_COMPARED && !sameAsBlob(readFileSync3(join3(root, rel)), blob));
+  }));
+  const current = scan(root, git, "", changed);
+  const live = new Set(current.matches.keys());
+  const unseen = new Set(current.unread);
+  for (const finding of all2) if (finding.files.some((rel) => unseen.has(rel))) live.add(finding.id);
   const recorded = baseTree ? all2.filter((finding) => !isCarried(root, baseTree, finding.id)) : all2;
   let existing = all2.length - recorded.length;
   const findings = recorded.map((finding) => {
     const [state, note] = judge(finding, live, root);
-    const { id, title, severity: severity2, files, line, trigger, outcome } = finding;
-    return { id, title, severity: severity2, state, files, ...line && { line }, note, trigger, outcome, advice: finding.rule && ruleById.get(finding.rule)?.fix };
+    const { id, title, severity: severity2, files: files2, line, trigger, outcome } = finding;
+    return { id, title, severity: severity2, state, files: files2, ...line && { line }, note, trigger, outcome, advice: finding.rule && ruleById.get(finding.rule)?.fix };
   });
-  const known = new Set(all2.map((finding) => finding.id));
+  const allIds = new Set(all2.map((finding) => finding.id));
+  const known = new Set([...recorded, ...all2.filter((finding) => finding.status === "dismissed")].map((finding) => finding.id));
   const before = /* @__PURE__ */ new Map();
   const wasThere = (rel, id) => {
-    const blob = baseTree?.get(rel);
+    if (changed && !changed.has(rel)) return true;
+    const blob = baseTree?.get(rel) ?? baseTree?.get(renames.get(rel) ?? "");
     if (!blob) return false;
     if (!before.has(rel)) before.set(rel, candidateIds(rel, git.blob(blob).toString("utf8")));
     return before.get(rel).has(id);
   };
   for (const { id, title, severity: severity2, file: file2, line } of current.candidates) {
     if (known.has(id)) continue;
-    if (wasThere(file2, id)) existing++;
+    if (wasThere(file2, id)) existing += allIds.has(id) ? 0 : 1;
     else {
       const { risk, fix } = current.matches.get(id).rule;
       findings.push({ id, title, severity: severity2, state: "unjudged", files: [file2], line, note: baseTree ? `New in this change, line ${line}.` : `New since the last scan_repo, line ${line}.`, trigger: "Found by a pattern. Not judged yet.", outcome: risk, advice: fix });
@@ -37666,6 +37697,7 @@ function checkGate(root, git, ledger) {
   for (const f of findings) {
     if (f.state === "unjudged") f.blocks = `is not judged yet (${f.files[0]})`;
     else if (f.state === "stale_proof") f.blocks = "changed after it was proven";
+    else if (f.state === "unproven" && baseTree && serious(f)) f.blocks = `is ${f.severity} and its fix has no proof`;
     else if (BLOCKS[f.state] && serious(f)) f.blocks = f.state === "needs_human" ? `is ${f.severity} and waits for a person` : `is ${f.severity} and ${BLOCKS[f.state]}`;
   }
   const unexplained = [];
@@ -37675,26 +37707,27 @@ function checkGate(root, git, ledger) {
   if (!git) gaps.push("This is not a git repository, so changes and tests could not be compared with the start.");
   else if (!ledger.hasStart()) gaps.push("No starting point was recorded, so changes could not be checked. Run scan_repo before changing code.");
   else {
-    const files = listFiles(root, git);
     const start = ledger.start(git, files);
     const tree = git.tree(start.base);
     if (baseTree) {
       for (const path2 of baseTree.keys()) {
         const id = /^\.productionize\/findings\/([^/]+)\.json$/.exec(path2)?.[1];
-        if (id && !known.has(id)) deleted.push(`${id}: finding deleted`);
+        if (id && !allIds.has(id)) deleted.push(`${id}: finding deleted`);
       }
     }
     const explained = new Set(recorded.filter((f) => f.status !== "candidate").flatMap((f) => [...f.files, f.proof?.test_file ?? ""]));
+    const moved = new Set(renames.values());
     for (const rel of /* @__PURE__ */ new Set([...files, ...tree.keys()])) {
       if (rel.startsWith(".productionize/") || rel === "PRODUCTION_CHANGES.md") continue;
       const stat = lstatSync3(join3(root, rel), { throwIfNoEntry: false });
-      if (stat && (!stat.isFile() || stat.size > 5 * 1024 * 1024)) continue;
+      if (stat && (!stat.isFile() || stat.size > MAX_COMPARED || changed && !changed.has(rel))) continue;
       const now = stat ? readFileSync3(join3(root, rel)) : null;
-      const original = ledger.original(git, start, tree, rel);
+      const from = renames.get(rel);
+      const original = ledger.original(git, start, tree, from && !tree.has(rel) ? from : rel);
       if ((now && hashOf(now)) === (original && hashOf(original))) continue;
       if (!explained.has(rel) && !isTest(rel)) unexplained.push(rel);
       if (!now) {
-        if (isTest(rel)) weakened.push(`${rel}: test file deleted`);
+        if (isTest(rel) && !moved.has(rel)) weakened.push(`${rel}: test file deleted`);
         continue;
       }
       if (languageOf(rel) === "other" || !isSource(rel)) continue;
@@ -37711,16 +37744,21 @@ function checkGate(root, git, ledger) {
   const counts = {};
   for (const { state } of findings) counts[state] = (counts[state] ?? 0) + 1;
   const guarded = new Set(all2.flatMap((f) => f.proof ? [f.proof.test_file] : []));
+  for (const [to, from] of renames) if (guarded.has(from)) guarded.add(to);
   const isGuarded = (item) => !baseTree || guarded.has(item.slice(0, item.search(/:(?:\d+)?(?::|\s)/)));
   const remarks = weakened.filter((item) => !isGuarded(item));
-  const order = ["unjudged", "stale_proof", "open", "needs_human", "dismissed"];
+  const order = ["unjudged", "stale_proof", "unproven", "open", "needs_human", "dismissed"];
   const blockers = [
     ...order.flatMap((state) => findings.filter((f) => f.state === state && f.blocks).map((f) => `${f.id} ${f.blocks}`)),
     ...weakened.filter(isGuarded),
     ...deleted
   ];
-  if (current.incomplete) gaps.push(`The scan did not cover everything: ${current.incomplete}.`);
-  if (counts.unproven) gaps.push(`${counts.unproven} fix(es) have no proof.`);
+  if (changed) {
+    const unread = [...unseen].filter((rel) => changed.has(rel)).sort();
+    if (unread.length > 0) gaps.push(`${unread.length} changed file(s) could not be scanned, because they are too large or look generated. Read them yourself: ${unread.slice(0, 10).join(", ")}.`);
+  } else if (current.incomplete) gaps.push(`The scan did not cover everything: ${current.incomplete}.`);
+  const unproven = findings.filter((f) => f.state === "unproven" && !f.blocks).length;
+  if (unproven) gaps.push(`${unproven} fix(es) have no proof.`);
   if (counts.open && !blockers.some((b) => b.endsWith("still open"))) gaps.push(`${counts.open} finding(s) of medium or low severity are open.`);
   if (remarks.length > 0) gaps.push(`${remarks.length} test or check got weaker: ${remarks.slice(0, 5).join("; ")}.`);
   if (unexplained.length > 0 && !baseTree) gaps.push(`${unexplained.length} changed file(s) belong to no finding.`);
@@ -37748,8 +37786,8 @@ function evidenceTable(gate) {
 // src/github.ts
 var escape2 = (text2) => text2.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
 var property = (text2) => escape2(text2).replaceAll(":", "%3A").replaceAll(",", "%2C");
-function annotations(gate) {
-  const remark = (f) => "::" + (f.blocks ? "error" : "warning") + " file=" + property(f.files[0]) + ",line=" + (f.line ?? 1) + ",title=" + property(f.title) + "::" + escape2([f.outcome, f.advice, f.blocks ? "This finding " + f.blocks + "." : f.note].filter(Boolean).join(" ").replace(/\s+/g, " "));
+function annotations(gate, prefix = "") {
+  const remark = (f) => "::" + (f.blocks ? "error" : "warning") + " file=" + property(prefix + f.files[0]) + ",line=" + (f.line ?? 1) + ",title=" + property(f.title) + "::" + escape2([f.outcome, f.advice, f.blocks ? "This finding " + f.blocks + "." : f.note].filter(Boolean).join(" ").replace(/\s+/g, " "));
   const shown = gate.findings.filter((f) => f.blocks || f.state === "open" || f.state === "unproven");
   const told = new Set(shown.map((f) => f.id + " " + f.blocks));
   return [
@@ -38134,7 +38172,12 @@ async function proveFixes(options) {
     let index = 0;
     for (const group of groups.values()) {
       if (Date.now() - began > MAX_CALL_MS) {
-        results.push(...group.claims.map((claim2) => ({ ...claim2, result: "inconclusive", detail: "Not tried: this call used its 10 minutes. Call prove_fix again for these." })));
+        const verdict = { result: "inconclusive", detail: "Not tried: this call used its 10 minutes. Call prove_fix again for these." };
+        for (const claim2 of group.claims) {
+          results.push({ ...claim2, ...verdict });
+          const finding = ledger.get(claim2.finding_id);
+          if (options.force && finding.proof) ledger.save({ ...finding, proof: { ...finding.proof, ...verdict } });
+        }
         continue;
       }
       const copy = copyTree(root, files, temp, `reverted-${index++}`);
@@ -38732,12 +38775,14 @@ function readSarif(root, text2) {
   }
   const found = /* @__PURE__ */ new Map();
   const seen = /* @__PURE__ */ new Map();
+  const linesOf = /* @__PURE__ */ new Map();
   let outside = 0;
   let leftOut = 0;
   for (const run of runs) {
     const tool = plain(run?.tool?.driver?.name, "scanner");
     const rules = Array.isArray(run?.tool?.driver?.rules) ? run.tool.driver.rules : [];
     for (const result of Array.isArray(run?.results) ? run.results : []) {
+      if (typeof result !== "object" || result === null) continue;
       if ((result.kind ?? "fail") !== "fail" || result.suppressions?.length > 0 || result.baselineState === "absent") continue;
       const rule = rules[result.ruleIndex ?? result.rule?.index] ?? rules.find((r) => r?.id === result.ruleId);
       const id0 = plain(result.ruleId ?? result.rule?.id ?? rule?.id, "unnamed-rule");
@@ -38750,8 +38795,12 @@ function readSarif(root, text2) {
         continue;
       }
       const line = Number.isInteger(place.region?.startLine) && place.region.startLine > 0 ? place.region.startLine : 1;
-      const source = readSource(root, file2);
-      const code = "text" in source ? (source.text.split("\n")[line - 1] ?? "").trim().replace(/\s+/g, " ") : String(line);
+      if (!linesOf.has(file2)) {
+        const source = readSource(root, file2);
+        linesOf.set(file2, "text" in source ? source.text.split("\n") : null);
+      }
+      const lines = linesOf.get(file2);
+      const code = lines ? (lines[line - 1] ?? "").trim().replace(/\s+/g, " ") : String(line);
       const key = [tool, name, file2, code].join("|");
       const occurrence = (seen.get(key) ?? 0) + 1;
       seen.set(key, occurrence);
@@ -38782,7 +38831,8 @@ var plain = (value, otherwise) => typeof value === "string" && value.replace(/[^
 function severityOf(result, rule) {
   const score = Number(rule?.properties?.["security-severity"]);
   if (score > 0) return score >= 9 ? "critical" : score >= 7 ? "high" : score >= 4 ? "medium" : "low";
-  return LEVELS[result.level ?? rule?.defaultConfiguration?.level ?? "warning"] ?? "medium";
+  const level = String(result.level ?? rule?.defaultConfiguration?.level ?? "warning");
+  return Object.hasOwn(LEVELS, level) ? LEVELS[level] : "medium";
 }
 function inProject(root, uri) {
   if (typeof uri !== "string") return null;
@@ -38793,7 +38843,7 @@ function inProject(root, uri) {
   }
 }
 var SHOWN = /* @__PURE__ */ new Set(["unjudged", "open", "needs_human", "unproven", "stale_proof"]);
-function writeSarif(gate, version2) {
+function writeSarif(gate, version2, prefix = "") {
   const shown = gate.findings.filter((f) => SHOWN.has(f.state));
   const ruleOf = (f) => /^(.+)-[0-9a-f]{8}$/.exec(f.id)?.[1] ?? f.id;
   const levels = { critical: "error", high: "error", medium: "warning", low: "note" };
@@ -38808,7 +38858,7 @@ function writeSarif(gate, version2) {
     ruleId: ruleOf(f),
     level: levels[f.severity],
     message: { text: f.title + ". " + f.outcome + (f.blocks ? " This finding " + f.blocks + "." : "") },
-    locations: [{ physicalLocation: { artifactLocation: { uri: f.files[0].split("/").map(encodeURIComponent).join("/") }, region: { startLine: f.line ?? 1, startColumn: 1, endLine: f.line ?? 1, endColumn: 2 } } }],
+    locations: [{ physicalLocation: { artifactLocation: { uri: (prefix + f.files[0]).split("/").map(encodeURIComponent).join("/") }, region: { startLine: f.line ?? 1, startColumn: 1, endLine: f.line ?? 1, endColumn: 2 } } }],
     partialFingerprints: { "productionize/v1": f.id }
   }));
   return JSON.stringify({
@@ -39302,7 +39352,7 @@ async function main() {
   const folder = values.root ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
   const allowRun = values["allow-run"] || process.env.PRODUCTIONIZE_ALLOW_RUN === "1";
   const [command = "serve", path2] = positionals;
-  if (values.sandbox) useSandbox(folder, values.sandbox);
+  if (values.sandbox !== void 0) useSandbox(folder, values.sandbox);
   if (command === "serve") {
     serveStdio(serverFactory({ root: folder, allowRun, version: package_default.version }));
     console.error(`productionize ${package_default.version} is listening. Project: ${folder}`);
@@ -39375,9 +39425,10 @@ async function main() {
       }
     }
     const gate = checkGate(root, git, ledger);
-    if (values.sarif) writeFileSync5(resolve2(values.sarif), writeSarif(gate, package_default.version));
+    const prefix = git?.prefix() ?? "";
+    if (values.sarif) writeFileSync5(resolve2(values.sarif), writeSarif(gate, package_default.version, prefix));
     if (values.github) {
-      for (const remark of annotations(gate)) console.log(remark);
+      for (const remark of annotations(gate, prefix)) console.log(remark);
       if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(gate));
     }
     if (values.json) console.log(JSON.stringify({ productionize: package_default.version, checked_at: (/* @__PURE__ */ new Date()).toISOString(), commit: git?.commit() ?? null, base: base ?? null, ...gate }, null, 2));
@@ -39392,7 +39443,7 @@ try {
   const code = await main();
   if (code !== void 0) process.exitCode = code;
 } catch (error62) {
-  if (!(error62 instanceof UserError) && error62.code?.startsWith("ERR_PARSE_ARGS") !== true) throw error62;
-  console.error(error62.message);
+  const mistake = error62 instanceof UserError || error62.code?.startsWith("ERR_PARSE_ARGS");
+  console.error(mistake ? error62.message : error62);
   process.exitCode = 3;
 }

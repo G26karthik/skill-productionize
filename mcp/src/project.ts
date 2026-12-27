@@ -28,8 +28,11 @@ export function openRoot(dir: string): string {
 /** Resolves a caller's path to an existing file inside the root, after following links. */
 export function fileInside(root: string, path: string): { rel: string; full: string } {
   let full: string;
+  const asked = resolve(root, path);
+  // On Windows, only looking at \\server\share sends the user's login to that server.
+  if (asked.startsWith("\\\\") && parse(asked).root.toLowerCase() !== parse(root).root.toLowerCase()) throw new UserError(`Outside the project: ${path}. Only files in the project can be used.`);
   try {
-    full = realpathSync.native(resolve(root, path));
+    full = realpathSync.native(asked);
   } catch {
     throw new UserError(`No such file in the project: ${path}. Use a path relative to the project root.`);
   }

@@ -47,7 +47,7 @@ async function main(): Promise<number | undefined> {
   const folder = values.root ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
   const allowRun = values["allow-run"] || process.env.PRODUCTIONIZE_ALLOW_RUN === "1";
   const [command = "serve", path] = positionals;
-  if (values.sandbox) useSandbox(folder, values.sandbox);
+  if (values.sandbox !== undefined) useSandbox(folder, values.sandbox);
 
   if (command === "serve") {
     serveStdio(serverFactory({ root: folder, allowRun, version: manifest.version }));
@@ -120,9 +120,10 @@ async function main(): Promise<number | undefined> {
       }
     }
     const gate = checkGate(root, git, ledger);
-    if (values.sarif) writeFileSync(resolve(values.sarif), writeSarif(gate, manifest.version));
+    const prefix = git?.prefix() ?? "";
+    if (values.sarif) writeFileSync(resolve(values.sarif), writeSarif(gate, manifest.version, prefix));
     if (values.github) {
-      for (const remark of annotations(gate)) console.log(remark);
+      for (const remark of annotations(gate, prefix)) console.log(remark);
       if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(gate));
     }
     // Which code, compared with what, checked by which version: without these the result is no evidence later.
@@ -137,7 +138,7 @@ try {
   const code = await main();
   if (code !== undefined) process.exitCode = code;
 } catch (error) {
-  if (!(error instanceof UserError) && (error as NodeJS.ErrnoException).code?.startsWith("ERR_PARSE_ARGS") !== true) throw error;
-  console.error((error as Error).message);
+  const mistake = error instanceof UserError || (error as NodeJS.ErrnoException).code?.startsWith("ERR_PARSE_ARGS");
+  console.error(mistake ? (error as Error).message : error); // a crash must not look like exit code 1, a blocked gate
   process.exitCode = 3;
 }
