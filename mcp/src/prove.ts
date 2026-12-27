@@ -109,7 +109,13 @@ function copyTree(root: string, files: string[], parent: string, name: string): 
 
 const named = (run: TestRun, name: string) => {
   const exact = run.tests.filter((t) => t.name === name);
-  return exact.length > 0 ? exact : run.tests.filter((t) => [".", " > ", "::"].some((mark) => t.name.endsWith(mark + name)));
+  if (exact.length > 0) return exact;
+  const ends = (whole: string) => [".", " > ", "::"].some((mark) => whole.endsWith(mark + name));
+  const partly = run.tests.filter((t) => ends(t.name));
+  if (partly.length > 0) return partly;
+  // pytest adds the parameters: test_total[2]
+  const plain = (t: TestOutcome) => /^([\w.]+)\[.*\]$/s.exec(t.name)?.[1] ?? "";
+  return run.tests.filter((t) => plain(t) === name || ends(plain(t)));
 };
 
 const readIf = (path: string) => (lstatSync(path, { throwIfNoEntry: false }) ? readFileSync(path) : null);
@@ -155,7 +161,8 @@ function judge(name: string, fixed: TestRun[], reverted: TestRun[]): { result: P
  * A change in the result can then only come from the fix.
  */
 export async function proveFixes(options: ProveOptions): Promise<{ results: ClaimResult[]; parts: Parts | null }> {
-  const { root, git, ledger, runner, claims, signal } = options;
+  const { root, git, ledger, claims, signal } = options;
+  let { runner } = options;
   const test = fileInside(root, options.testFile).rel;
   const files = git.files().filter((rel) => !rel.startsWith(".productionize/"));
   if (files.length > MAX_FILES) throw new UserError(`The project has more than ${MAX_FILES} files, too many to copy. Record the finding as fixed_unproven.`);
@@ -257,9 +264,21 @@ export async function proveFixes(options: ProveOptions): Promise<{ results: Clai
     const fixedCopy = copyTree(root, files, temp, "fixed");
     links.push(...fixedCopy.links);
     const began = Date.now();
-    const whole = await once(fixedCopy.dir, null, options.timeoutMs, "Ran the test file with the fix");
+    let whole = await once(fixedCopy.dir, null, options.timeoutMs, "Ran the test file with the fix");
+    let took = Date.now() - began;
+    let best = options.runner;
+    const works = (run: TestRun) => pending.filter((claim) => ["passed", "skipped"].includes(combine(named(run, claim.test_name)))).length;
+    for (const other of options.runner.others ?? []) {
+      if (whole.timed_out || works(whole) === pending.length) break;
+      runner = other;
+      const start = Date.now();
+      total++;
+      const run = await once(fixedCopy.dir, null, options.timeoutMs, "Started the test file in another way");
+      if (works(run) > works(whole)) [whole, took, best] = [run, Date.now() - start, other];
+    }
+    runner = best;
     // A run that hangs without the fix should cost seconds, so the limit follows the time it really takes.
-    const limit = Math.min(options.timeoutMs, Math.max(10_000, 4 * (Date.now() - began)));
+    const limit = Math.min(options.timeoutMs, Math.max(10_000, 4 * took));
     const names = whole.tests.map((t) => t.name);
     // Test tools select by the full name, and a claim may give only its end.
     const fullNames = new Map<string, string[]>();
@@ -268,7 +287,7 @@ export async function proveFixes(options: ProveOptions): Promise<{ results: Clai
       const matches = new Set(found.map((name) => name.replace(/\[.*\]$/, "")));
       fullNames.set(test_name, found.length > 0 ? found : [test_name]);
       if (matches.size === 1 || (matches.size === 0 && whole.timed_out)) continue;
-      const listed = names.length > 0 ? ` Tests found: ${names.slice(0, 40).join("; ")}` : ` No test ran. End of the output: ${whole.tail.slice(-800)}`;
+      const listed = names.length > 0 ? ` Tests found: ${names.slice(0, 40).join("; ")}` : ` No test ran. If the project starts its tests in another way, run the test yourself and record the finding as fixed_unproven. End of the output: ${whole.tail.slice(-800)}`;
       throw new UserError(`${matches.size === 0 ? "No test is" : "More than one test is"} called "${test_name}" in ${test}.${listed}`);
     }
 

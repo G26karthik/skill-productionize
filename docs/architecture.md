@@ -150,6 +150,8 @@ counts as proof. Processes that detach themselves on Windows may outlive a test.
 - A finding that was merged is not checked again, except that its pattern blocks when the scan sees it return. The test that came with it stays in the project and runs with the others.
 - A file that is moved and more than half rewritten in one pull request counts as new.
 - Lines in a new or deleted file are not taken apart.
+- Git submodules are not copied, so a test that needs one cannot be proven.
+- Files over 512 KB or with lines of 4,000 characters are not scanned. A pull request that changes one names it.
 - Projects over 20,000 files or 500 MB can be scanned by folder but not proven.
 - Codex and Cursor plugins start servers without saying which project is open, so there the server is added by
   hand (see [mcp.md](mcp.md)).
@@ -158,7 +160,6 @@ counts as proof. Processes that detach themselves on Windows may outlive a test.
 ## Changing it
 
 - A new adapter needs a case in `test/languages.test.ts`, which runs the real tool on a project with an assertion, a crash, a skip and an untested change.
-- A new rule needs bad and good examples in `rules.ts`. If a rule starts to match different code, raise
-  `RULES_VERSION`.
+- A new rule needs bad and good examples in `rules.ts`. A test repeats the start of each bad example until the file is 500 KB, to find patterns that get slow.
 - A new field in a finding must be optional, or raise `schema` and handle the old one.
 - `npm test` in `mcp/` builds the bundle and runs everything, including the attacks above.

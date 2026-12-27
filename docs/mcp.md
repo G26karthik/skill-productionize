@@ -62,7 +62,8 @@ folder to start again.
 | PHP | PHPUnit | yes |
 | Ruby | RSpec, Minitest | yes |
 
-The project's packages must be installed first. For any other language, the skill still works: the agent runs the test itself
+The project's packages must be installed first. A test is started from the top of the project. If it does not pass there with the fix, it is started from the folder of its own
+package, and through `tsx` when the project's scripts use it. For any other language, the skill still works: the agent runs the test itself
 and the fix is recorded as unproven.
 
 ## In CI
@@ -83,7 +84,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - uses: G26karthik/skill-productionize@v3.2.1
+      - uses: G26karthik/skill-productionize@v3.3.0
         # with:
         #   rerun-proofs: true
 ```
@@ -98,10 +99,13 @@ unless a proof rests on that test. Changed files that are too large to scan are 
 **`rerun-proofs`** runs the proofs of this change again, so an edited findings file does not help. That runs code from the pull request. Install
 the project's packages first, and leave it off where that code can reach secrets, as with `pull_request_target`.
 
-Anywhere else, run the command:
+**A red check** says what it wants. If a line is not judged yet, fix it, or let your agent record a decision with `record_finding` and commit `.productionize/`. If the
+checker is wrong, that decision is `dismissed`, with the reason. A dismissed finding of high or critical severity stays red until a person merges it anyway.
+
+Anywhere else, run the command in your project:
 
 ```bash
-node mcp/dist/productionize.mjs gate --base origin/main --rerun-proofs --allow-run
+node /path/to/skill-productionize/mcp/dist/productionize.mjs gate --base origin/main --rerun-proofs --allow-run
 ```
 
 | Exit code | Meaning |
@@ -111,7 +115,7 @@ node mcp/dist/productionize.mjs gate --base origin/main --rerun-proofs --allow-r
 | 2 | incomplete: remarks, nothing that blocks |
 | 3 | it could not run |
 
-It needs the full git history and changes no file. `--json` gives the full evidence with commit, base, time and version, to keep with a release. `--sarif <file>` writes the
+It needs the full git history and changes no file. `--json` gives the full evidence with commit, base, time and version, to keep with a release. `uncommitted` in it names files that differ from that commit, and should be empty then. `--sarif <file>` writes the
 findings for GitHub code scanning, which is free for public repositories and part of a paid plan for private ones.
 
 `productionize.mjs scan` lists candidates, explains them and writes nothing.
@@ -122,7 +126,7 @@ Secrets, dependencies and workflows need tools of their own. Run the ones you li
 
 ```bash
 zizmor --offline --format=sarif . > zizmor.sarif
-node mcp/dist/productionize.mjs import zizmor.sarif
+node /path/to/skill-productionize/mcp/dist/productionize.mjs import zizmor.sarif
 ```
 
 Any tool that writes SARIF 2.1.0 works. Good ones are [betterleaks](https://github.com/betterleaks/betterleaks) for secrets (the successor of gitleaks, which now gets security fixes only),
@@ -154,7 +158,7 @@ Other tools and [sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 
 1. Set the version in `mcp/package.json`, `mcp/manifest.json`, `plugin.json`, `.claude-plugin/plugin.json` and `SKILL.md`.
 2. Run `npm test` in `mcp/` and commit, including `mcp/dist`.
-3. Set the action's version in this file, and push a tag such as `v3.2.1`. The release workflow tests again, creates the GitHub release with `productionize.mcpb`, and
+3. Set the action's version in this file, and push a tag such as `v3.3.0`. The release workflow tests again, creates the GitHub release with `productionize.mcpb`, and
    publishes to the [MCP Registry](https://modelcontextprotocol.io/registry/quickstart.md). It logs in with GitHub's short-lived identity, so there is
    no token to store.
 4. Run `directory/build.sh && git push origin claude-directory`. This refreshes the skill-only edition that the Claude plugin directory follows.

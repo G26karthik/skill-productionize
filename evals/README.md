@@ -32,6 +32,7 @@ Claude Code 2.1.357, no user settings or plugins. Every run is listed: checks pa
 | v3 skill + server | 30 (491), 31 (416) | 30 (382), 27 (300), 30 (312) |
 | v3.1 skill + server, 2026-12-27 | 31 (511) | not run |
 | v3.2 skill + server, 2026-12-27 | 31 (426) | not run |
+| v3.3 skill + server, 2026-12-28 | 31 (487) | not run |
 
 **invoices-saas** (30 checks), Sonnet 5.6. A first draft of v3 met it unseen. Its lessons then went into the skill, so the last row is not a blind test.
 
@@ -43,6 +44,7 @@ Claude Code 2.1.357, no user settings or plugins. Every run is listed: checks pa
 | v3 draft, unseen | 26 (295), 27 (270) |
 | v3 draft + server, unseen | 25 (272), 26 (295) |
 | v3 + server | 26 (299), 25 (328) |
+| v3.3 + server, 2026-12-28 | 27 (297) |
 
 **The author's own projects**, Sonnet 5.6.
 
@@ -53,7 +55,7 @@ Claude Code 2.1.357, no user settings or plugins. Every run is listed: checks pa
 | v2 | 34 (212), 32 (184), 33 (175) | 5 (27), 5 (41), 5 (21) |
 | v3 + server | 33 (225) | 5 (43) |
 
-**Fixes proven by the server** per v3 run: 26, 26, 27, 25 and 27 on file-sharing (26 in the v3.1 run, which took 11.4 minutes and $1.13; 30 in the v3.2 run, 19.8 minutes and $1.27, with tests that start real processes), 18 and 19 on invoices-saas, 24 on orders-service, 10 on csvsum-cli.
+**Fixes proven by the server** per v3 run: 26, 26, 27, 25 and 27 on file-sharing (26 in the v3.1 run, which took 11.4 minutes and $1.13; 30 in the v3.2 run, 19.8 minutes and $1.27, with tests that start real processes; 29 in the v3.3 run, 18.4 minutes and $1.31), 18 and 19 on invoices-saas (23 in the v3.3 run, 9 minutes and $1.28), 24 on orders-service, 10 on csvsum-cli.
 
 ## Reading them honestly
 
@@ -62,5 +64,6 @@ Claude Code 2.1.357, no user settings or plugins. Every run is listed: checks pa
 - On invoices-saas every arm fails `api_keys_hashed_at_rest` and `list_is_bounded`. The v3 runs set a 10,000-row ceiling or started storing hashes beside the old keys, and left the rest
   to a human. The checker wants the final state, so those count as fails.
 - The checkers were corrected where they punished a valid design, for example an app that refuses a retry delay of zero. Every arm was scored again each time.
+- The v3.3 runs used a build from just before the last change. The released build then ran all their 52 proofs again, and all held.
 - Few runs, small projects, and only Claude models through Claude Code.
 - One run is missing: an early build of the server took over an hour on it, and it was never scored. Proof runs were then redesigned, from 24 minutes to about two.

@@ -30,5 +30,6 @@ export function summary(gate: Gate): string {
     ...(f.state === "proven" ? ["- **Proof:** " + line(f.note) + ". The test fails without the fix and passes with it."] : []),
   ]);
   const list = (title: string, items: string[]) => (items.length > 0 ? ["", title, "", ...items.slice(0, 30).map((item) => "- " + line(item))] : []);
-  return ["## Productionize: " + gate.gate, ...list("Blocks:", gate.blockers), ...list("Worth knowing:", gate.gaps), "", evidenceTable(gate), ...explained, ""].join("\n");
+  return ["## Productionize: " + gate.gate, ...list("Blocks:", gate.blockers),
+    ...(gate.counts.unjudged ? ["", "To clear a line that is not judged yet: fix it, or let your agent record a decision with the productionize server and commit `.productionize/`. A person can merge anyway, and has to when a serious finding is dismissed or has no proof."] : []), ...list("Worth knowing:", gate.gaps), "", evidenceTable(gate), ...explained, ""].join("\n");
 }

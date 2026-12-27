@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { posix as path } from "node:path";
 import type { Git } from "./git.ts";
 import type { Finding, Ledger } from "./ledger.ts";
-import { isSource, isTest, readSource, UserError, walk } from "./project.ts";
+import { isSource, isTest, looksGenerated, readSource, UserError, walk } from "./project.ts";
 import { applyRules, languageOf, type Match, type Severity } from "./rules.ts";
 import { mask } from "./source.ts";
 
@@ -64,7 +64,7 @@ function identify(matches: Match[]): Map<string, Match> {
 
 const matchesIn = (rel: string, text: string) => {
   const language = languageOf(rel);
-  return language === "other" ? [] : applyRules({ path: rel, language, text, ...mask(text, language) });
+  return language === "other" || looksGenerated(text) ? [] : applyRules({ path: rel, language, text, ...mask(text, language) });
 };
 
 /** IDs of the candidates in one text, for example an earlier version of a file. */

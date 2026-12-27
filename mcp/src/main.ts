@@ -1,14 +1,14 @@
-import { appendFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { appendFileSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import manifest from "../package.json" with { type: "json" };
-import { checkGate, evidenceTable, isCarried } from "./gate.ts";
+import { changedFiles, checkGate, evidenceTable, isCarried } from "./gate.ts";
 import { Git } from "./git.ts";
 import { annotations, summary } from "./github.ts";
 import { hashFile, hashOf, Ledger } from "./ledger.ts";
 import { useSandbox } from "./process.ts";
-import { isTest, openRoot, UserError } from "./project.ts";
+import { isInside, isTest, openRoot, UserError } from "./project.ts";
 import { proveFixes } from "./prove.ts";
 import { runnerFor } from "./runner.ts";
 import { ruleById } from "./rules.ts";
@@ -32,6 +32,22 @@ const HELP = `productionize ${manifest.version}
   --sarif <file>     gate: also write the findings in SARIF format
   --json             Machine-readable output
 `;
+
+/** Writes a report. A repository could have planted a link at its place, to have another file overwritten. */
+function writeReport(root: string, path: string, text: string): void {
+  const target = resolve(path);
+  mkdirSync(dirname(target), { recursive: true });
+  if (isInside(root, target) && !isInside(root, realpathSync.native(dirname(target)))) throw new UserError(`${path} leads out of the project through a link.`);
+  rmSync(target, { force: true });
+  writeFileSync(target, text, { flag: "wx" });
+}
+
+/** Files that are not as in the commit, so that evidence is not filed under a commit it does not belong to. */
+function uncommitted(root: string, git: Git, commit: string): string[] {
+  const tree = git.tree(commit);
+  const gone = [...tree.keys()].filter((rel) => !lstatSync(join(root, rel), { throwIfNoEntry: false }));
+  return [...changedFiles(root, git.files(), tree), ...gone].filter((rel) => !rel.startsWith(".productionize/")).sort();
+}
 
 async function main(): Promise<number | undefined> {
   const { values, positionals } = parseArgs({
@@ -121,14 +137,17 @@ async function main(): Promise<number | undefined> {
     }
     const gate = checkGate(root, git, ledger);
     const prefix = git?.prefix() ?? "";
-    if (values.sarif) writeFileSync(resolve(values.sarif), writeSarif(gate, manifest.version, prefix));
+    if (values.sarif) writeReport(root, values.sarif, writeSarif(gate, manifest.version, prefix));
     if (values.github) {
       for (const remark of annotations(gate, prefix)) console.log(remark);
       if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(gate));
     }
     // Which code, compared with what, checked by which version: without these the result is no evidence later.
-    if (values.json) console.log(JSON.stringify({ productionize: manifest.version, checked_at: new Date().toISOString(), commit: git?.commit() ?? null, base: base ?? null, ...gate }, null, 2));
-    else console.log([...gate.blockers.map((b) => `BLOCKED  ${b}`), ...gate.gaps.map((g) => `GAP      ${g}`), "", evidenceTable(gate)].join("\n"));
+    const commit = git?.commit() ?? null;
+    // One line each: a line break in a findings file could start a workflow command in the log.
+    const line = (label: string, items: string[]) => items.map((item) => label.padEnd(9) + item.replace(/[\r\n]+/g, " "));
+    if (values.json) console.log(JSON.stringify({ productionize: manifest.version, checked_at: new Date().toISOString(), commit, uncommitted: commit ? uncommitted(root, git!, commit) : [], base: base ?? null, ...gate }, null, 2));
+    else console.log([...line("BLOCKED", gate.blockers), ...line("GAP", gate.gaps), "", evidenceTable(gate)].join("\n"));
     return { passed: 0, blocked: 1, incomplete: 2 }[gate.gate];
   }
   throw new UserError(`Unknown command: ${command}\n\n${HELP}`);

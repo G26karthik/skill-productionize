@@ -37,3 +37,27 @@ test("masking keeps every offset and line break", () => {
 test("the line number points at the code, not at the blank line before it", () => {
   assert.equal(hits("swallowed-error", "a.py", "try:\n    f()\n\nexcept Exception:\n    pass\n")[0]?.line, 4);
 });
+
+test("no ordinary-sized file takes more than a moment", () => {
+  // Files with lines of 4,000 characters are never scanned.
+  const long = (text: string) => (text.repeat(Math.ceil(1500 / text.length)) + "\n").repeat(Math.ceil(200_000 / 1500));
+  const cases: [string, string][] = [
+    ["a.py", long("try:\n  a()\nexcept:\n  pass\n")], ["a.js", long("fetch(a);\n")], ["a.js", long("x = a/b;\n")], ["a.py", long('x = """a"""\n')], ["a.sql", long("price real,\n")],
+    ["a.js", "const r = /" + "[\\s\\S]".repeat(60) + "x".repeat(1000) + "/;"],
+    // A long comment turns into empty space, here in the middle of each bad example.
+    ...RULES.flatMap((rule) => rule.bad.flatMap(({ path, text }) => [0.3, 0.5, 0.7, 0.9].map((part): [string, string] => {
+      const at = Math.ceil(text.length * part);
+      const comment = { py: "# c\n", rb: "# c\n", yaml: "# c\n", sql: "-- c\n" }[languageOf(path) as string] ?? "/* c */\n";
+      return [path, text.slice(0, at) + "\n" + comment.repeat(30_000) + text.slice(at)];
+    }))),
+    // The start of each bad example, over and over: brackets that never close, words that never come.
+    ...RULES.flatMap((rule) => rule.bad.flatMap(({ path, text }) => [0.3, 0.5, 0.7, 0.9].map((part): [string, string] => [path, long(text.slice(0, Math.ceil(text.length * part)))]))),
+  ];
+  for (const [path, text] of cases) {
+    const began = performance.now();
+    applyRules({ path, language: languageOf(path), text, ...mask(text, languageOf(path)) });
+    const ms = performance.now() - began;
+    // The slowest takes about 0.5 s on a laptop. What this looks for took 25 s, or never ended.
+    assert.ok(ms < 4000, path + " took " + Math.round(ms) + " ms: " + JSON.stringify(text.slice(0, 60)));
+  }
+});
