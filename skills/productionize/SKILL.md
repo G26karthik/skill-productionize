@@ -82,17 +82,17 @@ Ask these nine questions of every seam. They are where defects hide after the ob
 Rank findings by how many people one failure hurts and how hard it is to undo, not by how easy
 they are to fix.
 
-Then read only the reference that matches what you found:
+Then read only the reference that matches what you found. Each one is a Markdown file in the folder `references`:
 
 | The code has | Read |
 |---|---|
-| Remote calls, retries, queues, shared state, bulk writes, caches | `references/reliability.md` |
-| Untrusted input, login, secrets, files, dependencies, CI workflows | `references/security.md` |
-| Something that gets deployed: migrations, probes, telemetry, containers | `references/operations.md` |
-| Stated growth or large numbers, or tables shared by many customers | `references/scale.md` |
-| Several customers' or people's personal data, company buyers, several teams | `references/enterprise.md` |
-| An LLM SDK, a model that picks tools in a loop, or an MCP server | `references/llm-apps.md` |
-| Code in any language that you are about to edit | the first section of `references/languages.md`, and the one for that language |
+| Remote calls, retries, queues, shared state, bulk writes, caches | `reliability` |
+| Untrusted input, login, secrets, files, dependencies, CI workflows | `security` |
+| Something that gets deployed: migrations, probes, telemetry, containers | `operations` |
+| Stated growth or large numbers, or tables shared by many customers | `scale` |
+| Several customers' or people's personal data, company buyers, several teams | `enterprise` |
+| An LLM SDK, a model that picks tools in a loop, or an MCP server | `llm-apps` |
+| Code in any language that you are about to edit | the first section of `languages`, and the one for that language |
 
 ## 3. Fix
 
@@ -139,7 +139,7 @@ Rerun the tests after each group of related fixes.
 ## 5. Report
 
 With three findings or fewer, put the report in your reply. Otherwise write
-`PRODUCTION_CHANGES.md`, one line per item, and keep the reply to the verdict and the human items.
+a Markdown file named `PRODUCTION_CHANGES`, one line per item, and keep the reply to the verdict and the human items.
 
 Give it these parts, in this order, and leave out the empty ones:
 
