@@ -7,6 +7,8 @@ var __export = (target, all2) => {
 };
 
 // src/main.ts
+import { appendFileSync, readFileSync as readFileSync7, statSync as statSync2, writeFileSync as writeFileSync5 } from "node:fs";
+import { resolve as resolve2 } from "node:path";
 import { parseArgs } from "node:util";
 
 // node_modules/@modelcontextprotocol/server/dist/chunk-DW13PfO2.mjs
@@ -2542,9 +2544,9 @@ var $ZodCheckEndsWith = /* @__PURE__ */ $constructor("$ZodCheckEndsWith", (inst,
     });
   };
 });
-function handleCheckPropertyResult(result, payload, property) {
+function handleCheckPropertyResult(result, payload, property2) {
   if (result.issues.length) {
-    payload.issues.push(...prefixIssues(property, result.issues));
+    payload.issues.push(...prefixIssues(property2, result.issues));
   }
 }
 var $ZodCheckProperty = /* @__PURE__ */ $constructor("$ZodCheckProperty", (inst, def) => {
@@ -5120,7 +5122,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve2) {
+function isRecursive(inst, stack, resolve3) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -5130,7 +5132,7 @@ function isRecursive(inst, stack, resolve2) {
   let result = NONE;
   const check2 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve2);
+      const answer = isRecursive(child, stack, resolve3);
       if (answer > result)
         result = answer;
     }
@@ -5141,7 +5143,7 @@ function isRecursive(inst, stack, resolve2) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve2) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve3) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -5205,7 +5207,7 @@ function isRecursive(inst, stack, resolve2) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve2 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve3 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -15258,10 +15260,10 @@ function _endsWith(suffix, params) {
   });
 }
 // @__NO_SIDE_EFFECTS__
-function _property(property, schema, params) {
+function _property(property2, schema, params) {
   return new $ZodCheckProperty({
     check: "property",
-    property,
+    property: property2,
     schema,
     ...normalizeParams(params)
   });
@@ -25020,14 +25022,14 @@ function inputRequiredRoundsExceededMessage(method, maxRounds) {
   return `Multi-round-trip request '${method}' still required input after ${maxRounds} rounds (inputRequired.maxRounds)`;
 }
 function sleep(ms, signal) {
-  return new Promise((resolve2, reject) => {
+  return new Promise((resolve3, reject) => {
     if (signal?.aborted) {
       reject(signal.reason instanceof SdkError ? signal.reason : new SdkError(SdkErrorCode.RequestTimeout, String(signal.reason)));
       return;
     }
     const timer = setTimeout(() => {
       signal?.removeEventListener("abort", onAbort);
-      resolve2();
+      resolve3();
     }, ms);
     const onAbort = () => {
       clearTimeout(timer);
@@ -25784,7 +25786,7 @@ var Protocol = class {
     const flowStartedAt = Date.now();
     let onAbort;
     let cleanupMessageId;
-    return new Promise((resolve2, reject) => {
+    return new Promise((resolve3, reject) => {
       const earlyReject = (error62) => {
         reject(error62);
       };
@@ -25859,7 +25861,7 @@ var Protocol = class {
             return;
           }
           validateStandardSchema(resultSchema, response.result).then((parseResult) => {
-            if (parseResult.success) resolve2(parseResult.data);
+            if (parseResult.success) resolve3(parseResult.data);
             else reject(new SdkError(SdkErrorCode.InvalidResult, `Invalid result for ${request.method}: ${parseResult.error}`));
           }, reject);
           return;
@@ -25887,7 +25889,7 @@ var Protocol = class {
             type: "result",
             result: response.result
           });
-          if (options?.allowInputRequired === true) return resolve2(manualInputRequiredValue(decoded));
+          if (options?.allowInputRequired === true) return resolve3(manualInputRequiredValue(decoded));
           const flow = {
             codec: codec2,
             request,
@@ -25900,7 +25902,7 @@ var Protocol = class {
             }, resultSchema, legOptions, acceptExtensionResultTypes)
           };
           const inputRequired$1 = decoded;
-          return resolve2(runInScope(scope, () => this._resolveNonCompleteResult(inputRequired$1, flow)));
+          return resolve3(runInScope(scope, () => this._resolveNonCompleteResult(inputRequired$1, flow)));
         }
         const result = decoded.result;
         validateStandardSchema(resultSchema, result).then((parseResult) => {
@@ -25909,7 +25911,7 @@ var Protocol = class {
               type: "result",
               result: response.result
             });
-            resolve2(parseResult.data);
+            resolve3(parseResult.data);
           } else {
             const error62 = new SdkError(SdkErrorCode.InvalidResult, `Invalid result for ${request.method}: ${parseResult.error}`);
             scope?.end({
@@ -26830,15 +26832,15 @@ var PerRequestHTTPServerTransport = class {
     };
     if (isJSONRPCRequest(message)) {
       this._requestId = message.id;
-      let resolve2;
+      let resolve3;
       let reject;
       const promise2 = new Promise((promiseResolve, promiseReject) => {
-        resolve2 = promiseResolve;
+        resolve3 = promiseResolve;
         reject = promiseReject;
       });
       this._deferredResponse = {
         promise: promise2,
-        resolve: resolve2,
+        resolve: resolve3,
         reject,
         settled: false
       };
@@ -26983,10 +26985,10 @@ var PerRequestHTTPServerTransport = class {
   drained() {
     if (this.backlog() === 0) return Promise.resolve();
     if (this._drained === void 0) {
-      let resolve2;
+      let resolve3;
       this._drained = {
-        promise: new Promise((settle2) => resolve2 = settle2),
-        resolve: resolve2
+        promise: new Promise((settle2) => resolve3 = settle2),
+        resolve: resolve3
       };
     }
     return this._drained.promise;
@@ -27224,9 +27226,9 @@ var require_scope = /* @__PURE__ */ __commonJSMin(((exports) => {
       super(nameStr);
       this.prefix = prefix;
     }
-    setValue(value, { property, itemIndex }) {
+    setValue(value, { property: property2, itemIndex }) {
       this.value = value;
-      this.scopePath = (0, code_1._)`.${new code_1.Name(property)}[${itemIndex}]`;
+      this.scopePath = (0, code_1._)`.${new code_1.Name(property2)}[${itemIndex}]`;
     }
   };
   exports.ValueScopeName = ValueScopeName;
@@ -27419,9 +27421,9 @@ var require_codegen = /* @__PURE__ */ __commonJSMin(((exports) => {
       const rhs = this.rhs === void 0 ? "" : ` = ${this.rhs}`;
       return `${varKind} ${this.name}${rhs};` + _n;
     }
-    optimizeNames(names, constants) {
+    optimizeNames(names, constants2) {
       if (!names[this.name.str]) return;
-      if (this.rhs) this.rhs = optimizeExpr(this.rhs, names, constants);
+      if (this.rhs) this.rhs = optimizeExpr(this.rhs, names, constants2);
       return this;
     }
     get names() {
@@ -27438,9 +27440,9 @@ var require_codegen = /* @__PURE__ */ __commonJSMin(((exports) => {
     render({ _n }) {
       return `${this.lhs} = ${this.rhs};` + _n;
     }
-    optimizeNames(names, constants) {
+    optimizeNames(names, constants2) {
       if (this.lhs instanceof code_1.Name && !names[this.lhs.str] && !this.sideEffects) return;
-      this.rhs = optimizeExpr(this.rhs, names, constants);
+      this.rhs = optimizeExpr(this.rhs, names, constants2);
       return this;
     }
     get names() {
@@ -27499,8 +27501,8 @@ var require_codegen = /* @__PURE__ */ __commonJSMin(((exports) => {
     optimizeNodes() {
       return `${this.code}` ? this : void 0;
     }
-    optimizeNames(names, constants) {
-      this.code = optimizeExpr(this.code, names, constants);
+    optimizeNames(names, constants2) {
+      this.code = optimizeExpr(this.code, names, constants2);
       return this;
     }
     get names() {
@@ -27526,12 +27528,12 @@ var require_codegen = /* @__PURE__ */ __commonJSMin(((exports) => {
       }
       return nodes.length > 0 ? this : void 0;
     }
-    optimizeNames(names, constants) {
+    optimizeNames(names, constants2) {
       const { nodes } = this;
       let i = nodes.length;
       while (i--) {
         const n = nodes[i];
-        if (n.optimizeNames(names, constants)) continue;
+        if (n.optimizeNames(names, constants2)) continue;
         subtractNames(names, n.names);
         nodes.splice(i, 1);
       }
@@ -27578,11 +27580,11 @@ var require_codegen = /* @__PURE__ */ __commonJSMin(((exports) => {
       if (cond === false || !this.nodes.length) return void 0;
       return this;
     }
-    optimizeNames(names, constants) {
+    optimizeNames(names, constants2) {
       var _a3;
-      this.else = (_a3 = this.else) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants);
-      if (!(super.optimizeNames(names, constants) || this.else)) return;
-      this.condition = optimizeExpr(this.condition, names, constants);
+      this.else = (_a3 = this.else) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants2);
+      if (!(super.optimizeNames(names, constants2) || this.else)) return;
+      this.condition = optimizeExpr(this.condition, names, constants2);
       return this;
     }
     get names() {
@@ -27604,9 +27606,9 @@ var require_codegen = /* @__PURE__ */ __commonJSMin(((exports) => {
     render(opts) {
       return `for(${this.iteration})` + super.render(opts);
     }
-    optimizeNames(names, constants) {
-      if (!super.optimizeNames(names, constants)) return;
-      this.iteration = optimizeExpr(this.iteration, names, constants);
+    optimizeNames(names, constants2) {
+      if (!super.optimizeNames(names, constants2)) return;
+      this.iteration = optimizeExpr(this.iteration, names, constants2);
       return this;
     }
     get names() {
@@ -27641,9 +27643,9 @@ var require_codegen = /* @__PURE__ */ __commonJSMin(((exports) => {
     render(opts) {
       return `for(${this.varKind} ${this.name} ${this.loop} ${this.iterable})` + super.render(opts);
     }
-    optimizeNames(names, constants) {
-      if (!super.optimizeNames(names, constants)) return;
-      this.iterable = optimizeExpr(this.iterable, names, constants);
+    optimizeNames(names, constants2) {
+      if (!super.optimizeNames(names, constants2)) return;
+      this.iterable = optimizeExpr(this.iterable, names, constants2);
       return this;
     }
     get names() {
@@ -27682,11 +27684,11 @@ var require_codegen = /* @__PURE__ */ __commonJSMin(((exports) => {
       (_b = this.finally) === null || _b === void 0 || _b.optimizeNodes();
       return this;
     }
-    optimizeNames(names, constants) {
+    optimizeNames(names, constants2) {
       var _a3, _b;
-      super.optimizeNames(names, constants);
-      (_a3 = this.catch) === null || _a3 === void 0 || _a3.optimizeNames(names, constants);
-      (_b = this.finally) === null || _b === void 0 || _b.optimizeNames(names, constants);
+      super.optimizeNames(names, constants2);
+      (_a3 = this.catch) === null || _a3 === void 0 || _a3.optimizeNames(names, constants2);
+      (_b = this.finally) === null || _b === void 0 || _b.optimizeNames(names, constants2);
       return this;
     }
     get names() {
@@ -27935,7 +27937,7 @@ var require_codegen = /* @__PURE__ */ __commonJSMin(((exports) => {
   function addExprNames(names, from) {
     return from instanceof code_1._CodeOrName ? addNames(names, from.names) : names;
   }
-  function optimizeExpr(expr, names, constants) {
+  function optimizeExpr(expr, names, constants2) {
     if (expr instanceof code_1.Name) return replaceName(expr);
     if (!canOptimize(expr)) return expr;
     return new code_1._Code(expr._items.reduce((items, c) => {
@@ -27945,13 +27947,13 @@ var require_codegen = /* @__PURE__ */ __commonJSMin(((exports) => {
       return items;
     }, []));
     function replaceName(n) {
-      const c = constants[n.str];
+      const c = constants2[n.str];
       if (c === void 0 || names[n.str] !== 1) return n;
       delete names[n.str];
       return c;
     }
     function canOptimize(e) {
-      return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants[c.str] !== void 0);
+      return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants2[c.str] !== void 0);
     }
   }
   function subtractNames(names, from) {
@@ -28567,18 +28569,18 @@ var require_code = /* @__PURE__ */ __commonJSMin(((exports) => {
     });
   }
   exports.hasPropFunc = hasPropFunc;
-  function isOwnProperty(gen, data, property) {
-    return (0, codegen_1._)`${hasPropFunc(gen)}.call(${data}, ${property})`;
+  function isOwnProperty(gen, data, property2) {
+    return (0, codegen_1._)`${hasPropFunc(gen)}.call(${data}, ${property2})`;
   }
   exports.isOwnProperty = isOwnProperty;
-  function propertyInData(gen, data, property, ownProperties) {
-    const cond = (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(property)} !== undefined`;
-    return ownProperties ? (0, codegen_1._)`${cond} && ${isOwnProperty(gen, data, property)}` : cond;
+  function propertyInData(gen, data, property2, ownProperties) {
+    const cond = (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(property2)} !== undefined`;
+    return ownProperties ? (0, codegen_1._)`${cond} && ${isOwnProperty(gen, data, property2)}` : cond;
   }
   exports.propertyInData = propertyInData;
-  function noPropertyInData(gen, data, property, ownProperties) {
-    const cond = (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(property)} === undefined`;
-    return ownProperties ? (0, codegen_1.or)(cond, (0, codegen_1.not)(isOwnProperty(gen, data, property))) : cond;
+  function noPropertyInData(gen, data, property2, ownProperties) {
+    const cond = (0, codegen_1._)`${data}${(0, codegen_1.getProperty)(property2)} === undefined`;
+    return ownProperties ? (0, codegen_1.or)(cond, (0, codegen_1.not)(isOwnProperty(gen, data, property2))) : cond;
   }
   exports.noPropertyInData = noPropertyInData;
   function allSchemaProperties(schemaMap) {
@@ -29611,7 +29613,7 @@ var require_compile = /* @__PURE__ */ __commonJSMin(((exports) => {
     ref = (0, resolve_1.resolveUrl)(this.opts.uriResolver, baseId, ref);
     const schOrFunc = root.refs[ref];
     if (schOrFunc) return schOrFunc;
-    let _sch = resolve2.call(this, root, ref);
+    let _sch = resolve3.call(this, root, ref);
     if (_sch === void 0) {
       const schema = (_a3 = root.localRefs) === null || _a3 === void 0 ? void 0 : _a3[ref];
       const { schemaId } = this.opts;
@@ -29637,7 +29639,7 @@ var require_compile = /* @__PURE__ */ __commonJSMin(((exports) => {
   function sameSchemaEnv(s1, s2) {
     return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
   }
-  function resolve2(root, ref) {
+  function resolve3(root, ref) {
     let sch;
     while (typeof (sch = this.refs[ref]) == "string") ref = sch;
     return sch || this.schemas[ref] || resolveSchema.call(this, root, ref);
@@ -30353,7 +30355,7 @@ var require_fast_uri = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     else if (typeof uri === "object") uri = parse4(serialize(uri, options), options);
     return uri;
   }
-  function resolve2(baseURI, relativeURI, options) {
+  function resolve3(baseURI, relativeURI, options) {
     const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
     const { parsed: baseParsed, malformedAuthorityOrPort: baseMalformed, malformedPercentEncoding: baseMalformedPercentEncoding, malformedSchemeSpecific: baseMalformedSchemeSpecific, malformedHost: baseMalformedHost, malformedScheme: baseMalformedScheme } = parseWithStatus(baseURI, schemelessOptions);
     const { parsed: relativeParsed, malformedAuthorityOrPort: relativeMalformed, malformedPercentEncoding: relativeMalformedPercentEncoding, malformedSchemeSpecific: relativeMalformedSchemeSpecific, malformedHost: relativeMalformedHost, malformedScheme: relativeMalformedScheme } = parseWithStatus(relativeURI, schemelessOptions);
@@ -30369,42 +30371,42 @@ var require_fast_uri = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     schemelessOptions.skipEscape = true;
     return serialize(resolved, schemelessOptions);
   }
-  function resolveComponent(base, relative2, options, skipNormalization) {
+  function resolveComponent(base, relative3, options, skipNormalization) {
     const target = {};
     if (!skipNormalization) {
       base = parse4(serialize(base, options), options);
-      relative2 = parse4(serialize(relative2, options), options);
+      relative3 = parse4(serialize(relative3, options), options);
     }
     options = options || {};
-    if (!options.tolerant && relative2.scheme) {
-      target.scheme = relative2.scheme;
-      target.userinfo = relative2.userinfo;
-      target.host = relative2.host;
-      target.port = relative2.port;
-      target.path = removeDotSegments(relative2.path || "");
-      target.query = relative2.query;
+    if (!options.tolerant && relative3.scheme) {
+      target.scheme = relative3.scheme;
+      target.userinfo = relative3.userinfo;
+      target.host = relative3.host;
+      target.port = relative3.port;
+      target.path = removeDotSegments(relative3.path || "");
+      target.query = relative3.query;
     } else {
-      if (relative2.userinfo !== void 0 || relative2.host !== void 0 || relative2.port !== void 0) {
-        target.userinfo = relative2.userinfo;
-        target.host = relative2.host;
-        target.port = relative2.port;
-        target.path = removeDotSegments(relative2.path || "");
-        target.query = relative2.query;
+      if (relative3.userinfo !== void 0 || relative3.host !== void 0 || relative3.port !== void 0) {
+        target.userinfo = relative3.userinfo;
+        target.host = relative3.host;
+        target.port = relative3.port;
+        target.path = removeDotSegments(relative3.path || "");
+        target.query = relative3.query;
       } else {
-        if (!relative2.path) {
+        if (!relative3.path) {
           target.path = base.path;
-          if (relative2.query !== void 0) target.query = relative2.query;
+          if (relative3.query !== void 0) target.query = relative3.query;
           else target.query = base.query;
         } else {
-          if (relative2.path[0] === "/") target.path = removeDotSegments(relative2.path);
+          if (relative3.path[0] === "/") target.path = removeDotSegments(relative3.path);
           else {
             const baseHasAuthority = base.userinfo !== void 0 || base.host !== void 0 || base.port !== void 0;
-            if (baseHasAuthority && !base.path) target.path = "/" + relative2.path;
-            else if (!base.path) target.path = relative2.path;
-            else target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative2.path;
+            if (baseHasAuthority && !base.path) target.path = "/" + relative3.path;
+            else if (!base.path) target.path = relative3.path;
+            else target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative3.path;
             target.path = base.scheme === void 0 && !baseHasAuthority && target.path[0] !== "/" ? removeDotSegmentsRelative(target.path) : removeDotSegments(target.path);
           }
-          target.query = relative2.query;
+          target.query = relative3.query;
         }
         target.userinfo = base.userinfo;
         target.host = base.host;
@@ -30412,7 +30414,7 @@ var require_fast_uri = /* @__PURE__ */ __commonJSMin(((exports, module) => {
       }
       target.scheme = base.scheme;
     }
-    target.fragment = relative2.fragment;
+    target.fragment = relative3.fragment;
     return target;
   }
   function equal(uriA, uriB, options) {
@@ -30653,7 +30655,7 @@ var require_fast_uri = /* @__PURE__ */ __commonJSMin(((exports, module) => {
   const fastUri = {
     SCHEMES,
     normalize,
-    resolve: resolve2,
+    resolve: resolve3,
     resolveComponent,
     equal,
     serialize,
@@ -32010,11 +32012,11 @@ var require_dependencies = /* @__PURE__ */ __commonJSMin(((exports) => {
   const util_1 = require_util();
   const code_1 = require_code();
   exports.error = {
-    message: ({ params: { property, depsCount, deps } }) => {
+    message: ({ params: { property: property2, depsCount, deps } }) => {
       const property_ies = depsCount === 1 ? "property" : "properties";
-      return (0, codegen_1.str)`must have ${property_ies} ${deps} when property ${property} is present`;
+      return (0, codegen_1.str)`must have ${property_ies} ${deps} when property ${property2} is present`;
     },
-    params: ({ params: { property, depsCount, deps, missingProperty } }) => (0, codegen_1._)`{property: ${property},
+    params: ({ params: { property: property2, depsCount, deps, missingProperty } }) => (0, codegen_1._)`{property: ${property2},
     missingProperty: ${missingProperty},
     depsCount: ${depsCount},
     deps: ${deps}}`
@@ -35734,7 +35736,7 @@ var McpServer = class {
     }
     return registeredPrompt;
   }
-  _createRegisteredTool(name, title, description, inputSchema, outputSchema, annotations, icons, execution, scopeChallenge, _meta, handler) {
+  _createRegisteredTool(name, title, description, inputSchema, outputSchema, annotations2, icons, execution, scopeChallenge, _meta, handler) {
     validateAndWarnToolName(name, instanceLogger(this));
     let currentHandler = handler;
     let outputSchemaJson;
@@ -35750,7 +35752,7 @@ var McpServer = class {
       set outputSchemaJson(value) {
         outputSchemaJson = value;
       },
-      annotations,
+      annotations: annotations2,
       icons,
       execution,
       scopeChallenge,
@@ -35805,8 +35807,8 @@ var McpServer = class {
   }
   registerTool(name, config2, cb) {
     if (this._registeredTools[name]) throw new Error(`Tool ${name} is already registered`);
-    const { title, description, inputSchema, outputSchema, annotations, icons, scopeChallenge, _meta } = config2;
-    return this._createRegisteredTool(name, title, description, normalizeRawShapeSchema(inputSchema), normalizeRawShapeSchema(outputSchema), annotations, icons, void 0, scopeChallenge, _meta, cb);
+    const { title, description, inputSchema, outputSchema, annotations: annotations2, icons, scopeChallenge, _meta } = config2;
+    return this._createRegisteredTool(name, title, description, normalizeRawShapeSchema(inputSchema), normalizeRawShapeSchema(outputSchema), annotations2, icons, void 0, scopeChallenge, _meta, cb);
   }
   registerPrompt(name, config2, cb) {
     if (this._registeredPrompts[name]) throw new Error(`Prompt ${name} is already registered`);
@@ -36198,7 +36200,7 @@ var StdioServerTransport = class {
   }
   send(message) {
     if (this._closed) return Promise.reject(/* @__PURE__ */ new Error("StdioServerTransport is closed"));
-    return new Promise((resolve2, reject) => {
+    return new Promise((resolve3, reject) => {
       const json2 = serializeMessage(message);
       let settled = false;
       const onError = (error62) => {
@@ -36213,14 +36215,14 @@ var StdioServerTransport = class {
         settled = true;
         this._stdout.off("error", onError);
         this._stdout.off("drain", onDrain);
-        resolve2();
+        resolve3();
       };
       this._stdout.once("error", onError);
       if (this._stdout.write(json2)) {
         if (settled) return;
         settled = true;
         this._stdout.off("error", onError);
-        resolve2();
+        resolve3();
       } else if (!settled) this._stdout.once("drain", onDrain);
     });
   }
@@ -36274,14 +36276,14 @@ var StdioConnectionChannel = class {
   */
   async whenRequestsAnswered(timeoutMs) {
     if (this._closed || this._pendingRequests.size === 0) return true;
-    return await new Promise((resolve2) => {
+    return await new Promise((resolve3) => {
       const waiter = () => {
         clearTimeout(timer);
-        resolve2(true);
+        resolve3(true);
       };
       const timer = setTimeout(() => {
         this._drainWaiters = this._drainWaiters.filter((pending) => pending !== waiter);
-        resolve2(false);
+        resolve3(false);
       }, timeoutMs);
       this._drainWaiters.push(waiter);
     });
@@ -36626,7 +36628,7 @@ function toError(value) {
 // package.json
 var package_default = {
   name: "productionize-mcp",
-  version: "3.1.0",
+  version: "3.2.0",
   private: true,
   type: "module",
   license: "MIT",
@@ -36654,11 +36656,6 @@ var package_default = {
 // src/gate.ts
 import { existsSync, lstatSync as lstatSync3, readFileSync as readFileSync3 } from "node:fs";
 import { join as join3 } from "node:path";
-
-// src/ledger.ts
-import { createHash as createHash2 } from "node:crypto";
-import { lstatSync as lstatSync2, mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync2, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join as join2 } from "node:path";
 
 // src/git.ts
 import { execFileSync } from "node:child_process";
@@ -36690,8 +36687,10 @@ function openRoot(dir) {
 }
 function fileInside(root, path2) {
   let full;
+  const asked = resolve(root, path2);
+  if (asked.startsWith("\\\\") && parse3(asked).root.toLowerCase() !== parse3(root).root.toLowerCase()) throw new UserError(`Outside the project: ${path2}. Only files in the project can be used.`);
   try {
-    full = realpathSync.native(resolve(root, path2));
+    full = realpathSync.native(asked);
   } catch {
     throw new UserError(`No such file in the project: ${path2}. Use a path relative to the project root.`);
   }
@@ -36811,6 +36810,14 @@ var Git = class _Git {
       return null;
     }
   }
+  /** Where the current commit and another one parted, or null when they share no history. */
+  mergeBase(commit) {
+    try {
+      return this.#run("merge-base", commit, "HEAD").toString().trim() || null;
+    } catch {
+      return null;
+    }
+  }
   /** Tracked files plus new files that are not ignored. */
   files() {
     const list = this.#run("ls-files", "-z", "--cached", "--others", "--exclude-standard").toString();
@@ -36828,6 +36835,17 @@ var Git = class _Git {
     }
     return tree;
   }
+  /** New path to old path, for files that were moved between a commit and HEAD. */
+  renames(from) {
+    const parts = this.#run("diff-tree", "-r", "-z", "-M", "--relative", "--name-status", "--diff-filter=R", from, "HEAD").toString().split("\0");
+    const moved = /* @__PURE__ */ new Map();
+    for (let i = 0; i + 2 < parts.length; i += 3) moved.set(parts[i + 2], parts[i + 1]);
+    return moved;
+  }
+  /** Where the project lies in the repository: "" at the top, or for example "app/". */
+  prefix() {
+    return this.#run("rev-parse", "--show-prefix").toString().trim();
+  }
   blob(id) {
     return this.#run("cat-file", "blob", id);
   }
@@ -36837,6 +36855,11 @@ function sameAsBlob(bytes, id) {
   const hash2 = (data) => createHash(algorithm).update(`blob ${data.length}\0`).update(data).digest("hex");
   return hash2(bytes) === id || bytes.includes("\r\n") && hash2(Buffer.from(bytes.toString("latin1").replaceAll("\r\n", "\n"), "latin1")) === id;
 }
+
+// src/ledger.ts
+import { createHash as createHash2 } from "node:crypto";
+import { lstatSync as lstatSync2, mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync2, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join as join2 } from "node:path";
 
 // src/source.ts
 function languageOf(path2) {
@@ -37372,10 +37395,16 @@ function untestedLines(root, findings) {
 var Ledger = class {
   #root;
   #base;
+  /** With a base, new results stay in memory: a check in CI, or the same command on a laptop, changes no file. */
+  #unsaved = /* @__PURE__ */ new Map();
   /** With a base commit, compares with that commit and ignores the saved start. For CI. */
   constructor(root, base) {
     this.#root = root;
     this.#base = base;
+  }
+  /** The commit to compare with in CI. Undefined in a local run, which has a saved start. */
+  get base() {
+    return this.#base;
   }
   #dir(...parts) {
     const path2 = join2(this.#root, DIR, ...parts);
@@ -37426,7 +37455,7 @@ var Ledger = class {
     return readdirSync2(dir).filter((name) => name.endsWith(".json") && !name.startsWith(".")).sort().map((name) => {
       const finding = this.#read(join2(dir, name), findingSchema);
       if (name !== `${finding.id}.json`) throw new UserError(`${DIR}/findings/${name} holds a different ID. Restore it from git.`);
-      return finding;
+      return this.#unsaved.get(finding.id) ?? finding;
     });
   }
   get(id) {
@@ -37435,6 +37464,7 @@ var Ledger = class {
     return finding;
   }
   save(finding) {
+    if (this.#base) return void this.#unsaved.set(finding.id, finding);
     this.#write(this.#dir("findings"), `${finding.id}.json`, JSON.stringify(findingSchema.parse(finding), null, 2) + "\n");
   }
   /** The state the work started from. Taken once, so that moving HEAD cannot hide a change. */
@@ -37495,11 +37525,21 @@ var SIGNALS = [
 function listFiles(root, git) {
   return git ? git.files() : walk(root, MAX_FILES);
 }
-function fingerprint(match, occurrence) {
-  const hash2 = createHash3("sha256").update([match.rule.id, match.path, match.snippet, occurrence].join("\0")).digest("hex");
-  return `${match.rule.id}-${hash2.slice(0, 8)}`;
+function identify(matches) {
+  const seen = /* @__PURE__ */ new Map();
+  return new Map(matches.map((match) => {
+    const key = [match.rule.id, match.path, match.snippet].join("\0");
+    const occurrence = (seen.get(key) ?? 0) + 1;
+    seen.set(key, occurrence);
+    return [`${match.rule.id}-${createHash3("sha256").update(`${key}\0${occurrence}`).digest("hex").slice(0, 8)}`, match];
+  }));
 }
-function scan(root, git, folder = "") {
+var matchesIn = (rel, text2) => {
+  const language = languageOf(rel);
+  return language === "other" ? [] : applyRules({ path: rel, language, text: text2, ...mask(text2, language) });
+};
+var candidateIds = (rel, text2) => identify(matchesIn(rel, text2));
+function scan(root, git, folder = "", first) {
   const scope = path.normalize(folder.replaceAll("\\", "/")).replace(/^\.?\/?$|\/$/g, "");
   if (scope.startsWith("..") || path.isAbsolute(scope)) throw new UserError("path must be a folder or file inside the project, relative to its root.");
   const wanted = listFiles(root, git).filter((rel) => isSource(rel) && (!scope || rel === scope || rel.startsWith(scope + "/")));
@@ -37513,18 +37553,23 @@ function scan(root, git, folder = "") {
     suggested_tier: 0,
     files_scanned: 0,
     skipped: {},
-    incomplete: null
+    incomplete: null,
+    unread: []
   };
-  const seen = /* @__PURE__ */ new Map();
   const found = [];
-  for (const rel of wanted.slice(0, MAX_FILES)) {
+  const ordered = first ? [...wanted.filter((rel) => first.has(rel)), ...wanted.filter((rel) => !first.has(rel))] : wanted;
+  const unread = (files) => result.unread.push(...files.filter((rel) => languageOf(rel) !== "other" && !isTest(rel)));
+  unread(ordered.slice(MAX_FILES));
+  for (const [index, rel] of ordered.slice(0, MAX_FILES).entries()) {
     if (Date.now() > deadline) {
+      unread(ordered.slice(index, MAX_FILES));
       result.incomplete = `stopped after ${MAX_MS / 1e3} seconds; scan one folder at a time with path`;
       break;
     }
     const file2 = readSource(root, rel);
     if ("skipped" in file2) {
       result.skipped[file2.skipped] = (result.skipped[file2.skipped] ?? 0) + 1;
+      if (file2.skipped !== "missing") unread([rel]);
       continue;
     }
     result.files_scanned++;
@@ -37543,18 +37588,13 @@ function scan(root, git, folder = "") {
   if (wanted.length > MAX_FILES) result.incomplete = `more than ${MAX_FILES} files; scan one folder at a time with path`;
   if (result.skipped["larger than 512 KB"]) result.incomplete ??= "some source files are larger than 512 KB and were not read";
   const newest = (rel) => wanted.filter((other) => path.dirname(other) === path.dirname(rel) && path.extname(other) === path.extname(rel)).slice(-3).includes(rel);
-  for (const match of found) {
-    if (match.rule.id === "breaking-migration" && !newest(match.path)) continue;
-    const key = [match.rule.id, match.path, match.snippet].join("\0");
-    const occurrence = (seen.get(key) ?? 0) + 1;
-    seen.set(key, occurrence);
-    const id = fingerprint(match, occurrence);
+  for (const [id, match] of identify(found.filter((match2) => match2.rule.id !== "breaking-migration" || newest(match2.path)))) {
     result.matches.set(id, match);
     result.candidates.push({ id, rule: match.rule.id, title: match.rule.title, severity: match.rule.severity, file: match.path, line: match.line });
   }
   const order = { critical: 0, high: 1, medium: 2, low: 3 };
   result.candidates.sort((a, b) => order[a.severity] - order[b.severity] || a.file.localeCompare(b.file) || a.line - b.line);
-  if (result.candidates.length > MAX_CANDIDATES) {
+  if (!first && result.candidates.length > MAX_CANDIDATES) {
     result.candidates.length = MAX_CANDIDATES;
     result.incomplete ??= `more than ${MAX_CANDIDATES} candidates; scan one folder at a time with path`;
   }
@@ -37585,6 +37625,7 @@ function recordCandidates(ledger, result) {
 
 // src/gate.ts
 var STATES = ["proven", "settled_by_scan", "unproven", "stale_proof", "open", "unjudged", "needs_human", "dismissed"];
+var MAX_COMPARED = 5 * 1024 * 1024;
 var SUPPRESSION = /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo)\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
 var ASSERTION = /\b[aA]ssert\w*\b|\bt\.(?:Error|Fatal)f?\(|\.Should\(|\bmust_\w+|\bexpect\s*\(|\brequire\.\w+\(/g;
 function judge(finding, live, root) {
@@ -37603,89 +37644,264 @@ function judge(finding, live, root) {
   if (status === "candidate") return ["unjudged", "Read the code, then record it as open, needs_human or dismissed."];
   return ["open", proof ? `Last proof attempt: ${proof.detail}` : ""];
 }
+var recordPath = (id) => `.productionize/findings/${id}.json`;
+function isCarried(root, tree, id) {
+  const blob = tree.get(recordPath(id));
+  return blob !== void 0 && sameAsBlob(readFileSync3(join3(root, recordPath(id))), blob);
+}
+var BLOCKS = {
+  open: "still open",
+  needs_human: "waits for a person",
+  dismissed: "was dismissed; a person should confirm that"
+};
 function checkGate(root, git, ledger) {
-  const current = scan(root, git);
+  const all2 = ledger.all();
+  const baseTree = git && ledger.base ? git.tree(ledger.base) : void 0;
+  const renames = baseTree ? git.renames(ledger.base) : /* @__PURE__ */ new Map();
+  const files = listFiles(root, git);
+  const changed = baseTree && new Set(files.filter((rel) => {
+    const stat = lstatSync3(join3(root, rel), { throwIfNoEntry: false });
+    const blob = baseTree.get(rel);
+    return stat?.isFile() && (!blob || stat.size <= MAX_COMPARED && !sameAsBlob(readFileSync3(join3(root, rel)), blob));
+  }));
+  const current = scan(root, git, "", changed);
   const live = new Set(current.matches.keys());
-  const recorded = ledger.all();
+  const unseen = new Set(current.unread);
+  for (const finding of all2) if (finding.files.some((rel) => unseen.has(rel))) live.add(finding.id);
+  const recorded = baseTree ? all2.filter((finding) => !isCarried(root, baseTree, finding.id)) : all2;
+  let existing = all2.length - recorded.length;
   const findings = recorded.map((finding) => {
     const [state, note] = judge(finding, live, root);
-    return { id: finding.id, title: finding.title, severity: finding.severity, state, files: finding.files, note };
+    const { id, title, severity: severity2, files: files2, line, trigger, outcome } = finding;
+    return { id, title, severity: severity2, state, files: files2, ...line && { line }, note, trigger, outcome, advice: finding.rule && ruleById.get(finding.rule)?.fix };
   });
-  const known = new Set(recorded.map((finding) => finding.id));
+  const allIds = new Set(all2.map((finding) => finding.id));
+  const known = new Set([...recorded, ...all2.filter((finding) => finding.status === "dismissed")].map((finding) => finding.id));
+  const before = /* @__PURE__ */ new Map();
+  const wasThere = (rel, id) => {
+    if (changed && !changed.has(rel)) return true;
+    const blob = baseTree?.get(rel) ?? baseTree?.get(renames.get(rel) ?? "");
+    if (!blob) return false;
+    if (!before.has(rel)) before.set(rel, candidateIds(rel, git.blob(blob).toString("utf8")));
+    return before.get(rel).has(id);
+  };
   for (const { id, title, severity: severity2, file: file2, line } of current.candidates) {
-    if (!known.has(id)) findings.push({ id, title, severity: severity2, state: "unjudged", files: [file2], note: `New since the last scan_repo, line ${line}.` });
+    if (known.has(id)) continue;
+    if (wasThere(file2, id)) existing += allIds.has(id) ? 0 : 1;
+    else {
+      const { risk, fix } = current.matches.get(id).rule;
+      findings.push({ id, title, severity: severity2, state: "unjudged", files: [file2], line, note: baseTree ? `New in this change, line ${line}.` : `New since the last scan_repo, line ${line}.`, trigger: "Found by a pattern. Not judged yet.", outcome: risk, advice: fix });
+    }
+  }
+  const serious = (f) => f.severity === "critical" || f.severity === "high";
+  for (const f of findings) {
+    if (f.state === "unjudged") f.blocks = `is not judged yet (${f.files[0]})`;
+    else if (f.state === "stale_proof") f.blocks = "changed after it was proven";
+    else if (f.state === "unproven" && baseTree && serious(f)) f.blocks = `is ${f.severity} and its fix has no proof`;
+    else if (BLOCKS[f.state] && serious(f)) f.blocks = f.state === "needs_human" ? `is ${f.severity} and waits for a person` : `is ${f.severity} and ${BLOCKS[f.state]}`;
   }
   const unexplained = [];
   const weakened = [];
+  const deleted = [];
   const gaps = [];
   if (!git) gaps.push("This is not a git repository, so changes and tests could not be compared with the start.");
   else if (!ledger.hasStart()) gaps.push("No starting point was recorded, so changes could not be checked. Run scan_repo before changing code.");
   else {
-    const files = listFiles(root, git);
     const start = ledger.start(git, files);
     const tree = git.tree(start.base);
+    if (baseTree) {
+      for (const path2 of baseTree.keys()) {
+        const id = /^\.productionize\/findings\/([^/]+)\.json$/.exec(path2)?.[1];
+        if (id && !allIds.has(id)) deleted.push(`${id}: finding deleted`);
+      }
+    }
     const explained = new Set(recorded.filter((f) => f.status !== "candidate").flatMap((f) => [...f.files, f.proof?.test_file ?? ""]));
+    const moved = new Set(renames.values());
     for (const rel of /* @__PURE__ */ new Set([...files, ...tree.keys()])) {
       if (rel.startsWith(".productionize/") || rel === "PRODUCTION_CHANGES.md") continue;
       const stat = lstatSync3(join3(root, rel), { throwIfNoEntry: false });
-      if (stat && (!stat.isFile() || stat.size > 5 * 1024 * 1024)) continue;
+      if (stat && (!stat.isFile() || stat.size > MAX_COMPARED || changed && !changed.has(rel))) continue;
       const now = stat ? readFileSync3(join3(root, rel)) : null;
-      const original = ledger.original(git, start, tree, rel);
+      const from = renames.get(rel);
+      const original = ledger.original(git, start, tree, from && !tree.has(rel) ? from : rel);
       if ((now && hashOf(now)) === (original && hashOf(original))) continue;
       if (!explained.has(rel) && !isTest(rel)) unexplained.push(rel);
       if (!now) {
-        if (isTest(rel)) weakened.push(`${rel}: test file deleted`);
+        if (isTest(rel) && !moved.has(rel)) weakened.push(`${rel}: test file deleted`);
         continue;
       }
       if (languageOf(rel) === "other" || !isSource(rel)) continue;
-      const before = original?.toString("utf8") ?? "";
+      const before2 = original?.toString("utf8") ?? "";
       const after = now.toString("utf8");
-      const old = new Set(before.split(/\r?\n/).map((line) => line.trim()));
+      const old = new Set(before2.split(/\r?\n/).map((line) => line.trim()));
       after.split(/\r?\n/).forEach((line, index) => {
         if (SUPPRESSION.test(line) && !old.has(line.trim())) weakened.push(`${rel}:${index + 1}: new skip or suppression`);
       });
-      const lost = (before.match(ASSERTION)?.length ?? 0) - (after.match(ASSERTION)?.length ?? 0);
+      const lost = (before2.match(ASSERTION)?.length ?? 0) - (after.match(ASSERTION)?.length ?? 0);
       if (isTest(rel) && lost > 0) weakened.push(`${rel}: ${lost} fewer assertions`);
     }
   }
   const counts = {};
   for (const { state } of findings) counts[state] = (counts[state] ?? 0) + 1;
-  const serious = (f) => f.severity === "critical" || f.severity === "high";
+  const guarded = new Set(all2.flatMap((f) => f.proof ? [f.proof.test_file] : []));
+  for (const [to, from] of renames) if (guarded.has(from)) guarded.add(to);
+  const isGuarded = (item) => !baseTree || guarded.has(item.slice(0, item.search(/:(?:\d+)?(?::|\s)/)));
+  const remarks = weakened.filter((item) => !isGuarded(item));
+  const order = ["unjudged", "stale_proof", "unproven", "open", "needs_human", "dismissed"];
   const blockers = [
-    ...findings.filter((f) => f.state === "unjudged").map((f) => `${f.id} is not judged yet (${f.files[0]})`),
-    ...findings.filter((f) => f.state === "stale_proof").map((f) => `${f.id} changed after it was proven`),
-    ...findings.filter((f) => f.state === "open" && serious(f)).map((f) => `${f.id} is ${f.severity} and still open`),
-    ...findings.filter((f) => f.state === "needs_human" && serious(f)).map((f) => `${f.id} is ${f.severity} and waits for a person`),
-    ...findings.filter((f) => f.state === "dismissed" && serious(f)).map((f) => `${f.id} is ${f.severity} and was dismissed; a person should confirm that`),
-    ...weakened
+    ...order.flatMap((state) => findings.filter((f) => f.state === state && f.blocks).map((f) => `${f.id} ${f.blocks}`)),
+    ...weakened.filter(isGuarded),
+    ...deleted
   ];
-  if (current.incomplete) gaps.push(`The scan did not cover everything: ${current.incomplete}.`);
-  if (counts.unproven) gaps.push(`${counts.unproven} fix(es) have no proof.`);
+  if (changed) {
+    const unread = [...unseen].filter((rel) => changed.has(rel)).sort();
+    if (unread.length > 0) gaps.push(`${unread.length} changed file(s) could not be scanned, because they are too large or look generated. Read them yourself: ${unread.slice(0, 10).join(", ")}.`);
+  } else if (current.incomplete) gaps.push(`The scan did not cover everything: ${current.incomplete}.`);
+  const unproven = findings.filter((f) => f.state === "unproven" && !f.blocks).length;
+  if (unproven) gaps.push(`${unproven} fix(es) have no proof.`);
   if (counts.open && !blockers.some((b) => b.endsWith("still open"))) gaps.push(`${counts.open} finding(s) of medium or low severity are open.`);
-  if (unexplained.length > 0) gaps.push(`${unexplained.length} changed file(s) belong to no finding.`);
-  if (findings.length === 0) gaps.push("Nothing is recorded. An empty ledger is not evidence of a healthy project.");
+  if (remarks.length > 0) gaps.push(`${remarks.length} test or check got weaker: ${remarks.slice(0, 5).join("; ")}.`);
+  if (unexplained.length > 0 && !baseTree) gaps.push(`${unexplained.length} changed file(s) belong to no finding.`);
+  if (findings.length === 0 && !baseTree) gaps.push("Nothing is recorded. An empty ledger is not evidence of a healthy project.");
   return {
     gate: blockers.length > 0 ? "blocked" : gaps.length > 0 ? "incomplete" : "passed",
     counts,
     blockers,
     gaps,
     findings,
+    existing,
     unexplained_changes: unexplained.sort(),
     weakened_checks: weakened,
-    untested_lines: untestedLines(root, recorded)
+    untested_lines: untestedLines(root, all2)
   };
 }
 function evidenceTable(gate) {
   const cell = (text2) => text2.replace(/\s+/g, " ").replaceAll("|", "\\|");
   const rows = gate.findings.map((f) => `| ${f.id} | ${f.severity} | ${cell(f.files.join(", "))} | ${f.state.replaceAll("_", " ")} | ${cell(f.note)} |`);
+  const older = gate.existing > 0 ? ["", `${gate.existing} finding(s) and candidate(s) were there before this change and are not judged here.`] : [];
   const untested = gate.untested_lines.length > 0 ? ["", `Changed lines that no proof needs: ${gate.untested_lines.slice(0, 20).join(", ")}${gate.untested_lines.length > 20 ? ` and ${gate.untested_lines.length - 20} more` : ""}.`] : [];
-  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows, ...untested].join("\n");
+  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows, ...older, ...untested].join("\n");
+}
+
+// src/github.ts
+var escape2 = (text2) => text2.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+var property = (text2) => escape2(text2).replaceAll(":", "%3A").replaceAll(",", "%2C");
+function annotations(gate, prefix = "") {
+  const remark = (f) => "::" + (f.blocks ? "error" : "warning") + " file=" + property(prefix + f.files[0]) + ",line=" + (f.line ?? 1) + ",title=" + property(f.title) + "::" + escape2([f.outcome, f.advice, f.blocks ? "This finding " + f.blocks + "." : f.note].filter(Boolean).join(" ").replace(/\s+/g, " "));
+  const shown = gate.findings.filter((f) => f.blocks || f.state === "open" || f.state === "unproven");
+  const told = new Set(shown.map((f) => f.id + " " + f.blocks));
+  return [
+    ...shown.map(remark),
+    ...gate.blockers.filter((b) => !told.has(b)).map((b) => "::error title=Productionize::" + escape2(b)),
+    ...gate.gaps.map((g) => "::warning title=Productionize::" + escape2(g))
+  ];
+}
+function summary(gate) {
+  const line = (text2) => text2.replace(/\s+/g, " ").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const explained = gate.findings.filter((f) => f.state !== "dismissed" && f.state !== "settled_by_scan").slice(0, 20).flatMap((f) => [
+    "",
+    "### " + line(f.title),
+    "",
+    "- **Where:** " + line(f.files.join(", ")) + (f.line ? ", line " + f.line : "") + " (" + f.severity + ", " + f.state.replaceAll("_", " ") + ")",
+    "- **What sets it off:** " + line(f.trigger),
+    "- **What goes wrong:** " + line(f.outcome),
+    ...f.advice ? ["- **What to do:** " + line(f.advice)] : [],
+    ...f.state === "proven" ? ["- **Proof:** " + line(f.note) + ". The test fails without the fix and passes with it."] : []
+  ]);
+  const list = (title, items) => items.length > 0 ? ["", title, "", ...items.slice(0, 30).map((item) => "- " + line(item))] : [];
+  return ["## Productionize: " + gate.gate, ...list("Blocks:", gate.blockers), ...list("Worth knowing:", gate.gaps), "", evidenceTable(gate), ...explained, ""].join("\n");
+}
+
+// src/process.ts
+import { spawn, spawnSync } from "node:child_process";
+import { basename, dirname, isAbsolute as isAbsolute2, join as join4 } from "node:path";
+var sandbox = [];
+var sandboxed = () => sandbox.length > 0;
+function useSandbox(root, command) {
+  let parts = command.trim().split(/\s+/);
+  if (command.trim().startsWith("[")) {
+    try {
+      parts = JSON.parse(command);
+    } catch {
+      parts = null;
+    }
+  }
+  if (!Array.isArray(parts) || !parts.every((part) => typeof part === "string") || !parts[0]) throw new UserError('--sandbox takes a command, or a JSON list such as ["bwrap", "--ro-bind", "/", "/"].');
+  const exe = isAbsolute2(parts[0]) ? parts[0] : findProgram(root, parts[0]) ?? findOnPath(root, parts[0]);
+  if (!exe) throw new UserError(`${parts[0]} was not found on PATH. No test will run without it.`);
+  sandbox = [exe, ...parts.slice(1)];
+}
+var TAIL = 4e3;
+var MAX_OUTPUT = 16 * 1024 * 1024;
+function cleanEnv(scratch, extra) {
+  const env2 = {
+    HOME: scratch,
+    USERPROFILE: scratch,
+    TEMP: scratch,
+    TMP: scratch,
+    TMPDIR: scratch,
+    CI: "1",
+    NODE_ENV: "test",
+    NO_COLOR: "1",
+    PYTHONUTF8: "1",
+    PYTHONDONTWRITEBYTECODE: "1"
+  };
+  for (const name of ["PATH", "SystemRoot", "SystemDrive", "ComSpec", "PATHEXT", "LANG", "NUMBER_OF_PROCESSORS"]) if (process.env[name]) env2[name] = process.env[name];
+  for (const [name, value] of Object.entries(extra)) if (value) env2[name] = value;
+  return env2;
+}
+function killTree(pid) {
+  if (process.platform === "win32") {
+    spawnSync(join4(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"), ["/T", "/F", "/PID", String(pid)], { stdio: "ignore", windowsHide: true });
+    return;
+  }
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+  }
+}
+function execute(exe, args, cwd, scratch, timeoutMs, signal, extra = {}) {
+  return new Promise((resolve3, reject) => {
+    const [program2, ...rest] = [...sandbox.map((part) => part.replaceAll("{temp}", dirname(scratch))), exe, ...args];
+    const child = spawn(program2, rest, { cwd, env: cleanEnv(scratch, extra), stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32" });
+    let tail = "";
+    const chunks = [];
+    let size = 0;
+    let timedOut = false;
+    const keep = (chunk) => {
+      tail = (tail + chunk.toString("utf8")).slice(-TAIL);
+      if ((size += chunk.length) <= MAX_OUTPUT) chunks.push(chunk);
+    };
+    child.stdout.on("data", keep);
+    child.stderr.on("data", keep);
+    const stop = () => child.pid !== void 0 && killTree(child.pid);
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop();
+    }, timeoutMs);
+    signal?.addEventListener("abort", stop, { once: true });
+    const finish = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", stop);
+      if (process.platform !== "win32") stop();
+    };
+    child.on("error", (error62) => {
+      finish();
+      reject(new UserError(`Could not start ${basename(program2)}: ${error62.message}`));
+    });
+    const done = () => resolve3({ timed_out: timedOut, tail, output: Buffer.concat(chunks).toString("utf8") });
+    child.on("close", done);
+    child.on("exit", () => {
+      finish();
+      setTimeout(done, 1e3);
+    });
+  });
 }
 
 // src/prove.ts
-import { copyFileSync, cpSync, lstatSync as lstatSync4, mkdirSync as mkdirSync2, mkdtempSync, readdirSync as readdirSync3, readFileSync as readFileSync4, realpathSync as realpathSync2, rmSync as rmSync2, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { constants, copyFileSync, cpSync, lstatSync as lstatSync4, mkdirSync as mkdirSync2, mkdtempSync, readdirSync as readdirSync3, readFileSync as readFileSync4, realpathSync as realpathSync2, rmSync as rmSync2, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join as join4 } from "node:path";
+import { dirname as dirname2, join as join5, relative as relative2, sep as sep2 } from "node:path";
 
 // src/pieces.ts
 var MAX_CELLS = 4e6;
@@ -37731,6 +37947,25 @@ function codePieces(path2, before, after) {
     pieces: pieces(before.split("\n"), lines).filter((piece) => squeeze(code.slice(piece.from, piece.to)) !== squeeze(mask(piece.old.join("\n"), language).code.split("\n")))
   };
 }
+function testBlock(text2) {
+  const { bare } = mask(text2, "rs");
+  const start = /^#\[cfg\(test\)\]\s*(?:#\[[^\n]*\]\s*)*mod\s+\w+\s*\{/m.exec(bare);
+  if (!start) return null;
+  let depth = 0;
+  for (let at = start.index + start[0].length - 1; at < bare.length; at++) {
+    if (bare[at] === "{") depth++;
+    else if (bare[at] === "}" && --depth === 0) return { from: start.index, to: at + 1 };
+  }
+  return null;
+}
+function oldCodeNewTests(before, after) {
+  const now = testBlock(after);
+  if (!now) return null;
+  const then = testBlock(before);
+  const code = then ? before.slice(0, then.from) + before.slice(then.to) : before;
+  return code.trimEnd() + "\n\n" + after.slice(now.from, now.to) + "\n";
+}
+var firstTestLine = (text2) => lineAt(text2, testBlock(text2)?.from ?? 0);
 
 // src/prove.ts
 var MAX_FILES2 = 2e4;
@@ -37738,8 +37973,27 @@ var MAX_BYTES = 500 * 1024 * 1024;
 var MAX_CALL_MS = 10 * 60 * 1e3;
 var MAX_PARTS = 20;
 var MAX_PARTS_MS = 90 * 1e3;
+function linkModules(root, dir, modules, target, link) {
+  const entries = readdirSync3(modules, { withFileTypes: true }).flatMap((entry) => entry.name.startsWith("@") && entry.isDirectory() ? readdirSync3(join5(modules, entry.name), { withFileTypes: true }).map((inner) => ({ name: join5(entry.name, inner.name), entry: inner })) : [{ name: entry.name, entry }]);
+  const own2 = /* @__PURE__ */ new Map();
+  for (const { name, entry } of entries) {
+    if (!entry.isSymbolicLink() || !statSync(join5(modules, name), { throwIfNoEntry: false })?.isDirectory()) continue;
+    const real = realpathSync2.native(join5(modules, name));
+    const rel = relative2(root, real);
+    if (!isInside(root, real) || rel.split(sep2).includes("node_modules")) continue;
+    const built = readdirSync3(real, { withFileTypes: true }).some((e) => e.isDirectory() && !/^(?:\.|node_modules$|coverage$)/.test(e.name) && !lstatSync4(join5(dir, rel, e.name), { throwIfNoEntry: false }));
+    if (!built && lstatSync4(join5(dir, rel), { throwIfNoEntry: false })) own2.set(name, join5(dir, rel));
+  }
+  if (own2.size === 0) return link(modules, target);
+  mkdirSync2(target);
+  for (const { name, entry } of entries) {
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+    mkdirSync2(dirname2(join5(target, name)), { recursive: true });
+    link(own2.get(name) ?? join5(modules, name), join5(target, name));
+  }
+}
 function copyTree(root, files, parent, name) {
-  const dir = join4(parent, name);
+  const dir = join5(parent, name);
   const links = [];
   const link = (from, to) => {
     symlinkSync(from, to, "junction");
@@ -37748,26 +38002,26 @@ function copyTree(root, files, parent, name) {
   const now = /* @__PURE__ */ new Date();
   mkdirSync2(dir);
   for (const rel of files) {
-    if (!lstatSync4(join4(root, rel), { throwIfNoEntry: false })?.isFile()) continue;
-    mkdirSync2(dirname(join4(dir, rel)), { recursive: true });
-    copyFileSync(join4(root, rel), join4(dir, rel));
-    utimesSync(join4(dir, rel), now, now);
+    if (!lstatSync4(join5(root, rel), { throwIfNoEntry: false })?.isFile()) continue;
+    mkdirSync2(dirname2(join5(dir, rel)), { recursive: true });
+    copyFileSync(join5(root, rel), join5(dir, rel), constants.COPYFILE_FICLONE);
+    utimesSync(join5(dir, rel), now, now);
   }
   for (const manifest of ["package.json", ...files.filter((rel) => rel.endsWith("/package.json"))]) {
-    const modules = join4(dirname(join4(root, manifest)), "node_modules");
-    const target = join4(dirname(join4(dir, manifest)), "node_modules");
+    const modules = join5(dirname2(join5(root, manifest)), "node_modules");
+    const target = join5(dirname2(join5(dir, manifest)), "node_modules");
     if (!statSync(modules, { throwIfNoEntry: false })?.isDirectory() || lstatSync4(target, { throwIfNoEntry: false })) continue;
-    link(realpathSync2.native(modules), target);
+    linkModules(root, dir, realpathSync2.native(modules), target, link);
   }
   for (const manifest of files.filter((rel) => /(^|\/)composer\.json$/.test(rel))) {
-    const vendor = join4(dirname(join4(root, manifest)), "vendor");
-    const target = join4(dirname(join4(dir, manifest)), "vendor");
-    if (!lstatSync4(join4(vendor, "autoload.php"), { throwIfNoEntry: false }) || lstatSync4(target, { throwIfNoEntry: false })) continue;
+    const vendor = join5(dirname2(join5(root, manifest)), "vendor");
+    const target = join5(dirname2(join5(dir, manifest)), "vendor");
+    if (!lstatSync4(join5(vendor, "autoload.php"), { throwIfNoEntry: false }) || lstatSync4(target, { throwIfNoEntry: false })) continue;
     mkdirSync2(target);
     for (const entry of readdirSync3(vendor, { withFileTypes: true })) {
-      const from = join4(vendor, entry.name);
-      if (entry.isDirectory() && entry.name !== "composer" && entry.name !== "bin") link(from, join4(target, entry.name));
-      else cpSync(from, join4(target, entry.name), { recursive: true });
+      const from = join5(vendor, entry.name);
+      if (entry.isDirectory() && entry.name !== "composer" && entry.name !== "bin") link(from, join5(target, entry.name));
+      else cpSync(from, join5(target, entry.name), { recursive: true });
     }
   }
   return { dir, links };
@@ -37814,11 +38068,17 @@ async function proveFixes(options) {
   const files = git.files().filter((rel) => !rel.startsWith(".productionize/"));
   if (files.length > MAX_FILES2) throw new UserError(`The project has more than ${MAX_FILES2} files, too many to copy. Record the finding as fixed_unproven.`);
   let bytes = 0;
-  for (const rel of files) bytes += lstatSync4(join4(root, rel), { throwIfNoEntry: false })?.size ?? 0;
+  for (const rel of files) bytes += lstatSync4(join5(root, rel), { throwIfNoEntry: false })?.size ?? 0;
   if (bytes > MAX_BYTES) throw new UserError("The project is larger than 500 MB, too large to copy. Record the finding as fixed_unproven.");
   if (!ledger.hasStart()) throw new UserError("There is no starting point to compare with. Run scan_repo before you change code.");
   const start = ledger.start(git, files);
   const tree = git.tree(start.base);
+  const originalOf = (rel) => {
+    const original = ledger.original(git, start, tree, rel);
+    if (rel !== test || !original) return original;
+    const mixed = oldCodeNewTests(original.toString("utf8").replaceAll("\r\n", "\n"), readFileSync4(join5(root, rel), "utf8").replaceAll("\r\n", "\n"));
+    return mixed === null ? original : Buffer.from(mixed);
+  };
   const groups = /* @__PURE__ */ new Map();
   const results = [];
   const provenNow = /* @__PURE__ */ new Set();
@@ -37828,14 +38088,11 @@ async function proveFixes(options) {
       results.push({ ...claim2, result: "proven", detail: "Proven earlier, and nothing it covers has changed." });
       continue;
     }
-    const fixFiles = finding.files.filter((rel) => !isTest(rel) && rel !== test).sort();
+    const fixFiles = finding.files.filter((rel) => !isTest(rel) && (rel !== test || rel.endsWith(".rs"))).sort();
     const changed = fixFiles.filter((rel) => {
-      const original = ledger.original(git, start, tree, rel);
+      const original = originalOf(rel);
       return (original ? hashOf(original) : null) !== hashFile(root, rel);
     });
-    if (changed.length === 0 && finding.files.includes(test)) {
-      throw new UserError(`The test is in the same file as the fix (${test}), so the fix cannot be taken out without the test. Move the tests to a file of their own. In Rust, write "mod tests;" in the source file and put the tests in tests.rs beside it.`);
-    }
     if (changed.length === 0) {
       throw new UserError(`No file of finding ${finding.id} has changed since the start (${finding.files.join(", ")}). Fix it first, or use record_finding to list the files the fix changed.`);
     }
@@ -37844,8 +38101,8 @@ async function proveFixes(options) {
     groups.get(key).claims.push(claim2);
   }
   if (groups.size === 0) return { results, parts: null };
-  const temp = realpathSync2.native(mkdtempSync(join4(tmpdir(), "productionize-")));
-  const scratch = join4(temp, "scratch");
+  const temp = realpathSync2.native(mkdtempSync(join5(tmpdir(), "productionize-")));
+  const scratch = join5(temp, "scratch");
   mkdirSync2(scratch);
   const links = [];
   let total = 2 + groups.size * 2;
@@ -37863,8 +38120,8 @@ async function proveFixes(options) {
     const paths = [...new Set([...groups.values()].filter((group) => group.claims.some((claim2) => wins.includes(claim2))).flatMap((group) => group.fixFiles))];
     const text2 = (bytes2) => bytes2.toString("utf8").replaceAll("\r\n", "\n");
     const todo = paths.flatMap((rel) => {
-      const before = ledger.original(git, start, tree, rel);
-      const after = readIf(join4(fixedDir, rel));
+      const before = originalOf(rel);
+      const after = readIf(join5(fixedDir, rel));
       if (!before || !after) return [];
       const { lines, pieces: pieces2 } = codePieces(rel, text2(before), text2(after));
       return pieces2.map((piece) => ({ rel, lines, piece }));
@@ -37879,9 +38136,9 @@ async function proveFixes(options) {
       total += Math.min(todo.length, MAX_PARTS);
       for (const { rel, lines, piece } of todo.slice(0, MAX_PARTS)) {
         if (Date.now() > mayUntil) break;
-        writeFileSync2(join4(copy.dir, rel), without(lines, piece));
+        writeFileSync2(join5(copy.dir, rel), without(lines, piece));
         const run = await once(copy.dir, wanted, limit, "Ran the tests without one part of the fix");
-        writeFileSync2(join4(copy.dir, rel), lines.join("\n"));
+        writeFileSync2(join5(copy.dir, rel), lines.join("\n"));
         tried++;
         if (wins.every((claim2) => combine(named(run, claim2.test_name)) === "passed")) {
           unmissed.push({ rel, where: piece.to > piece.from + 1 ? `${rel}:${piece.from + 1}-${piece.to}` : `${rel}:${piece.from + 1}` });
@@ -37915,17 +38172,22 @@ async function proveFixes(options) {
     let index = 0;
     for (const group of groups.values()) {
       if (Date.now() - began > MAX_CALL_MS) {
-        results.push(...group.claims.map((claim2) => ({ ...claim2, result: "inconclusive", detail: "Not tried: this call used its 10 minutes. Call prove_fix again for these." })));
+        const verdict = { result: "inconclusive", detail: "Not tried: this call used its 10 minutes. Call prove_fix again for these." };
+        for (const claim2 of group.claims) {
+          results.push({ ...claim2, ...verdict });
+          const finding = ledger.get(claim2.finding_id);
+          if (options.force && finding.proof) ledger.save({ ...finding, proof: { ...finding.proof, ...verdict } });
+        }
         continue;
       }
       const copy = copyTree(root, files, temp, `reverted-${index++}`);
       links.push(...copy.links);
       for (const rel of group.fixFiles) {
-        const original = ledger.original(git, start, tree, rel);
+        const original = originalOf(rel);
         if (original) {
-          mkdirSync2(dirname(join4(copy.dir, rel)), { recursive: true });
-          writeFileSync2(join4(copy.dir, rel), original);
-        } else rmSync2(join4(copy.dir, rel), { force: true });
+          mkdirSync2(dirname2(join5(copy.dir, rel)), { recursive: true });
+          writeFileSync2(join5(copy.dir, rel), original);
+        } else rmSync2(join5(copy.dir, rel), { force: true });
       }
       const wanted = [...new Set(group.claims.flatMap((claim2) => fullNames.get(claim2.test_name)))];
       const shared2 = [];
@@ -37937,7 +38199,7 @@ async function proveFixes(options) {
           for (let i = 0; i < 2 && !reverted[0]?.timed_out; i++) reverted.push(await once(copy.dir, fullNames.get(claim2.test_name), limit, "Ran one test without the fix"));
         }
         let verdict = judge2(claim2.test_name, fixed, reverted);
-        const asks = verdict.result === "proven" && group.fixFiles.find((rel) => knowsItIsTested(ledger.original(git, start, tree, rel), readIf(join4(fixedCopy.dir, rel))));
+        const asks = verdict.result === "proven" && group.fixFiles.find((rel) => knowsItIsTested(originalOf(rel), readIf(join5(fixedCopy.dir, rel))));
         if (asks) verdict = { result: "weak", detail: `The fix in ${asks} asks whether it runs inside a test, so the test does not show what happens in production.` };
         results.push({ ...claim2, ...verdict });
         const finding = ledger.get(claim2.finding_id);
@@ -37972,78 +38234,7 @@ import { pathToFileURL } from "node:url";
 // src/adapters.ts
 import { existsSync as existsSync2, readdirSync as readdirSync4, readFileSync as readFileSync5, realpathSync as realpathSync3, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import { basename as basename2, dirname as dirname2, join as join6, posix as posix2 } from "node:path";
-
-// src/process.ts
-import { spawn, spawnSync } from "node:child_process";
-import { basename, join as join5 } from "node:path";
-var TAIL = 4e3;
-var MAX_OUTPUT = 16 * 1024 * 1024;
-function cleanEnv(scratch, extra) {
-  const env2 = {
-    HOME: scratch,
-    USERPROFILE: scratch,
-    TEMP: scratch,
-    TMP: scratch,
-    TMPDIR: scratch,
-    CI: "1",
-    NODE_ENV: "test",
-    NO_COLOR: "1",
-    PYTHONUTF8: "1",
-    PYTHONDONTWRITEBYTECODE: "1"
-  };
-  for (const name of ["PATH", "SystemRoot", "SystemDrive", "ComSpec", "PATHEXT", "LANG", "NUMBER_OF_PROCESSORS"]) if (process.env[name]) env2[name] = process.env[name];
-  for (const [name, value] of Object.entries(extra)) if (value) env2[name] = value;
-  return env2;
-}
-function killTree(pid) {
-  if (process.platform === "win32") {
-    spawnSync(join5(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"), ["/T", "/F", "/PID", String(pid)], { stdio: "ignore", windowsHide: true });
-    return;
-  }
-  try {
-    process.kill(-pid, "SIGKILL");
-  } catch {
-  }
-}
-function execute(exe, args, cwd, scratch, timeoutMs, signal, extra = {}) {
-  return new Promise((resolve2, reject) => {
-    const child = spawn(exe, args, { cwd, env: cleanEnv(scratch, extra), stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32" });
-    let tail = "";
-    const chunks = [];
-    let size = 0;
-    let timedOut = false;
-    const keep = (chunk) => {
-      tail = (tail + chunk.toString("utf8")).slice(-TAIL);
-      if ((size += chunk.length) <= MAX_OUTPUT) chunks.push(chunk);
-    };
-    child.stdout.on("data", keep);
-    child.stderr.on("data", keep);
-    const stop = () => child.pid !== void 0 && killTree(child.pid);
-    const timer = setTimeout(() => {
-      timedOut = true;
-      stop();
-    }, timeoutMs);
-    signal?.addEventListener("abort", stop, { once: true });
-    const finish = () => {
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", stop);
-      if (process.platform !== "win32") stop();
-    };
-    child.on("error", (error62) => {
-      finish();
-      reject(new UserError(`Could not start ${basename(exe)}: ${error62.message}`));
-    });
-    const done = () => resolve2({ timed_out: timedOut, tail, output: Buffer.concat(chunks).toString("utf8") });
-    child.on("close", done);
-    child.on("exit", () => {
-      finish();
-      setTimeout(done, 1e3);
-    });
-  });
-}
-
-// src/adapters.ts
+import { basename as basename2, dirname as dirname3, join as join6, posix as posix2 } from "node:path";
 var env = (...names) => Object.fromEntries(names.flatMap((name) => process.env[name] ? [[name, process.env[name]]] : []));
 var quote = (text2) => text2.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
 var anyOf = (names) => "(" + names.map(quote).join("|") + ")";
@@ -38178,12 +38369,13 @@ function rustRunner(root, rel) {
 }
 function readRust(output2, test, source) {
   const lines = source.split(/\r?\n/);
+  const first = firstTestLine(source);
   const sections = new Map(output2.split(/^(?=---- .+ stdout ----$)/m).slice(1).map((part) => [/^---- (.+) stdout ----/.exec(part)[1], part]));
   return [...output2.matchAll(/^test (.+?)(?: - should panic)? \.\.\. (ok|FAILED|ignored)/gm)].map(([, name, word]) => {
     const section = sections.get(name) ?? "";
     const panic = [...section.matchAll(/^thread .* panicked at (.+):(\d+):(\d+):$/gm)].at(-1);
     const here = panic && ("/" + test).endsWith("/" + panic[1].replaceAll("\\", "/").replace(/^\.\//, ""));
-    const code = here ? (lines[Number(panic[2]) - 1] ?? "").slice(Number(panic[3]) - 1) : "";
+    const code = here && Number(panic[2]) >= first ? (lines[Number(panic[2]) - 1] ?? "").slice(Number(panic[3]) - 1) : "";
     return {
       name,
       outcome: word === "ok" ? "passed" : word === "ignored" ? "skipped" : "failed",
@@ -38226,7 +38418,7 @@ function jvmRunner(root, rel, text2) {
 function maven(root, rel, base, java, className, inClass) {
   const found = findOnPath(root, process.platform === "win32" ? "mvn.cmd" : "mvn");
   const script = found && realpathSync3.native(found);
-  const home = script && [dirname2(dirname2(script)), join6(dirname2(dirname2(script)), "libexec")].find((dir) => existsSync2(join6(dir, "boot")));
+  const home = script && [dirname3(dirname3(script)), join6(dirname3(dirname3(script)), "libexec")].find((dir) => existsSync2(join6(dir, "boot")));
   const jar = home && readdirSync4(join6(home, "boot")).find((name) => /^plexus-classworlds-.*\.jar$/.test(name));
   if (!home || !jar) throw new UserError("Maven was not found on PATH.");
   const top = highest(root, rel, "pom.xml") ?? base;
@@ -38454,7 +38646,10 @@ var PYTHON_DRIVER = `
 import importlib.util, json, os, sys
 root, test, out = sys.argv[1:4]
 wanted = json.loads(sys.argv[4])
-sys.path[:0] = [root, os.path.dirname(test)]
+origin = os.path.normcase(sys.argv[5])
+# An editable install puts folders of the original project on the path. The copy has to come first.
+inside = [p[len(origin) + 1:] for p in sys.path if os.path.normcase(p).startswith(origin + os.sep)]
+sys.path[:0] = [root, os.path.dirname(test)] + [p for p in (os.path.join(root, rel) for rel in ["src", *inside]) if os.path.isdir(p)]
 def chosen(name):
     plain = name.split("[")[0]
     return wanted is None or any(n in (name, plain) or name.endswith("." + n) or plain.endswith("." + n) for n in wanted)
@@ -38534,7 +38729,7 @@ function runnerFor(root, git, testFile) {
         const driver = join7(scratch, "driver.py");
         const out = join7(scratch, `result-${count++}.json`);
         writeFileSync4(driver, PYTHON_DRIVER);
-        const done = await execute(exe, [driver, copy, join7(copy, test), out, JSON.stringify(names)], copy, scratch, timeoutMs, signal);
+        const done = await execute(exe, [driver, copy, join7(copy, test), out, JSON.stringify(names), root], copy, scratch, timeoutMs, signal);
         return { ...done, tests: readTests(out) };
       }
     };
@@ -38563,16 +38758,126 @@ function runnerFor(root, git, testFile) {
   );
 }
 
+// src/sarif.ts
+import { createHash as createHash4 } from "node:crypto";
+import { posix as posix3 } from "node:path";
+import { fileURLToPath } from "node:url";
+var MAX_RESULTS = 500;
+var LEVELS = { error: "high", warning: "medium", note: "low", none: "low" };
+function readSarif(root, text2) {
+  let runs;
+  try {
+    const log = JSON.parse(text2.charCodeAt(0) === 65279 ? text2.slice(1) : text2);
+    if (log.version !== "2.1.0" || !Array.isArray(log.runs)) throw new Error();
+    runs = log.runs;
+  } catch {
+    throw new UserError("This is not a SARIF 2.1.0 file.");
+  }
+  const found = /* @__PURE__ */ new Map();
+  const seen = /* @__PURE__ */ new Map();
+  const linesOf = /* @__PURE__ */ new Map();
+  let outside = 0;
+  let leftOut = 0;
+  for (const run of runs) {
+    const tool = plain(run?.tool?.driver?.name, "scanner");
+    const rules = Array.isArray(run?.tool?.driver?.rules) ? run.tool.driver.rules : [];
+    for (const result of Array.isArray(run?.results) ? run.results : []) {
+      if (typeof result !== "object" || result === null) continue;
+      if ((result.kind ?? "fail") !== "fail" || result.suppressions?.length > 0 || result.baselineState === "absent") continue;
+      const rule = rules[result.ruleIndex ?? result.rule?.index] ?? rules.find((r) => r?.id === result.ruleId);
+      const id0 = plain(result.ruleId ?? result.rule?.id ?? rule?.id, "unnamed-rule");
+      const name = id0.startsWith(tool + "/") ? id0.slice(tool.length + 1) : id0;
+      const help = typeof rule?.helpUri === "string" && /^https:\/\/[\w./#-]{1,200}$/.test(rule.helpUri) ? rule.helpUri : "the documentation of this rule";
+      const place = result.locations?.[0]?.physicalLocation;
+      const file2 = inProject(root, place?.artifactLocation?.uri);
+      if (!file2) {
+        outside++;
+        continue;
+      }
+      const line = Number.isInteger(place.region?.startLine) && place.region.startLine > 0 ? place.region.startLine : 1;
+      if (!linesOf.has(file2)) {
+        const source = readSource(root, file2);
+        linesOf.set(file2, "text" in source ? source.text.split("\n") : null);
+      }
+      const lines = linesOf.get(file2);
+      const code = lines ? (lines[line - 1] ?? "").trim().replace(/\s+/g, " ") : String(line);
+      const key = [tool, name, file2, code].join("|");
+      const occurrence = (seen.get(key) ?? 0) + 1;
+      seen.set(key, occurrence);
+      if (found.size >= MAX_RESULTS) {
+        leftOut++;
+        continue;
+      }
+      const slug = (tool + "-" + name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-/, "").slice(0, 70).replace(/-$/, "");
+      const id = slug + "-" + createHash4("sha256").update(key + "|" + occurrence).digest("hex").slice(0, 8);
+      found.set(id, {
+        schema: 1,
+        id,
+        source: "review",
+        rule: tool + "/" + name,
+        title: name + " (" + tool + ")",
+        severity: severityOf(result, rule),
+        files: [file2],
+        line,
+        status: "candidate",
+        trigger: "Reported by " + tool + ". Not judged yet.",
+        outcome: "See " + help + "."
+      });
+    }
+  }
+  return { findings: [...found.values()], outside, left_out: leftOut };
+}
+var plain = (value, otherwise) => typeof value === "string" && value.replace(/[^\w.:/@-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || otherwise;
+function severityOf(result, rule) {
+  const score = Number(rule?.properties?.["security-severity"]);
+  if (score > 0) return score >= 9 ? "critical" : score >= 7 ? "high" : score >= 4 ? "medium" : "low";
+  const level = String(result.level ?? rule?.defaultConfiguration?.level ?? "warning");
+  return Object.hasOwn(LEVELS, level) ? LEVELS[level] : "medium";
+}
+function inProject(root, uri) {
+  if (typeof uri !== "string") return null;
+  try {
+    return fileInside(root, uri.startsWith("file:") ? fileURLToPath(uri) : posix3.normalize(decodeURIComponent(uri))).rel;
+  } catch {
+    return null;
+  }
+}
+var SHOWN = /* @__PURE__ */ new Set(["unjudged", "open", "needs_human", "unproven", "stale_proof"]);
+function writeSarif(gate, version2, prefix = "") {
+  const shown = gate.findings.filter((f) => SHOWN.has(f.state));
+  const ruleOf = (f) => /^(.+)-[0-9a-f]{8}$/.exec(f.id)?.[1] ?? f.id;
+  const levels = { critical: "error", high: "error", medium: "warning", low: "note" };
+  const rules = [...new Map(shown.map((f) => [ruleOf(f), f]))].map(([id, f]) => ({
+    id,
+    shortDescription: { text: f.title },
+    fullDescription: { text: f.outcome },
+    help: { text: f.advice ?? f.outcome },
+    defaultConfiguration: { level: levels[f.severity] }
+  }));
+  const results = shown.map((f) => ({
+    ruleId: ruleOf(f),
+    level: levels[f.severity],
+    message: { text: f.title + ". " + f.outcome + (f.blocks ? " This finding " + f.blocks + "." : "") },
+    locations: [{ physicalLocation: { artifactLocation: { uri: (prefix + f.files[0]).split("/").map(encodeURIComponent).join("/") }, region: { startLine: f.line ?? 1, startColumn: 1, endLine: f.line ?? 1, endColumn: 2 } } }],
+    partialFingerprints: { "productionize/v1": f.id }
+  }));
+  return JSON.stringify({
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    version: "2.1.0",
+    runs: [{ tool: { driver: { name: "productionize", version: version2, informationUri: "https://github.com/G26karthik/skill-productionize", rules } }, results }]
+  }, null, 2);
+}
+
 // src/server.ts
-import { createHash as createHash4, randomUUID } from "node:crypto";
+import { createHash as createHash5, randomUUID } from "node:crypto";
 import { existsSync as existsSync4 } from "node:fs";
-import { join as join8, posix as posix3 } from "node:path";
+import { join as join8, posix as posix4 } from "node:path";
 
 // node_modules/@modelcontextprotocol/server/dist/index.mjs
 var DEFAULT_MAX_REQUEST_BODY_SIZE = 4 * 1024 * 1024;
 
 // ../skills/productionize/SKILL.md
-var SKILL_default = '---\nname: productionize\ndescription: Makes existing code safe to run for real users, from a small CLI to a service at very large scale. Finds defects that cause outages, data loss, breaches or silent errors, fixes the ones that are safe to fix, proves each fix by running it, and reports what still needs a human. Use when asked to productionize, harden or launch-check a codebase, or for a production readiness review. Not for new features or restyling.\nlicense: MIT\nmetadata:\n  version: "3.1.0"\n---\n\n# productionize\n\nThe target is the files, folder or project named in the request. If none is named, it is the whole repository.\n\nProduction means that strangers depend on this code while nobody is watching it. It is ready when a\nnamed owner can notice failure, limit it, recover from it and change the code safely, with proof in\nproportion to the harm it could do. Make the target meet that bar. You are done when every finding is either fixed and\nshown to work, or listed for a human with the reason. A file with no findings is a finished\nfile: leave it untouched. If the user asked only for an audit or review, do steps 1, 2 and 5 and\nedit nothing.\n\n**If the productionize MCP tools are available, use them for what they do better than you.** `scan_repo`\nbefore you change anything: it saves the starting point. `record_finding` for the list of findings.\n`prove_fix` once per test file with all its claims, after your last edit. It also names changed lines that no test needs. `check_gate` before you report, and put its\nevidence table in the report. The scan is a list of places to read, not the audit: most serious\ndefects are not patterns. If a tool is missing or refuses, do the step yourself and say so.\n\n## 1. Scope\n\nRead the docs, manifests, CI, deploy config, schema and tests. Then settle four things.\n\n**What is in.** Skip scratch, example, vendored and generated code, and anything marked as a\nprototype. If the whole target is out of scope, say so and stop.\n\n**The tier.** Pick it from evidence in the repo and name the evidence. If unsure, take the lower\ntier and list what the next one would need.\n\n| Tier | What it is | What it owes |\n|---|---|---|\n| T0 | Script, prototype | No secrets in code, clear errors, a line on how to run it |\n| T1 | Library, CLI | T0, plus checked input, correct exit codes or error types, tests, a lockfile if it has dependencies |\n| T2 | Networked service, scheduled job | T1, plus everything in steps 2 and 3 |\n| T3 | Money, login, personal data, or something others depend on | T2, plus proof by test for retries, duplicates and access rules |\n\nA T3 path inside a smaller project is judged as T3 on its own. Do not add T2 machinery (health\nchecks, metrics, containers, config modules) to T0 or T1 code.\n\n**The real scale.** Take it from docs, schema or config. Never invent traffic or row counts. If\nit is unknown, say so, and flag only code whose cost grows without a limit.\n\n**The contracts.** List what others rely on: public signatures, response fields, exit codes,\nstdout format, names of environment variables, table columns, log and metric names. These stay as they are.\n\nRun the existing tests, linter and type checker now, so that you can tell your failures from old ones.\n\n## 2. Audit\n\nWrite the list of findings before you edit anything. Each one has an ID, `file:line`, the input\nor event that triggers it, the bad outcome, and the fix. **If you cannot name the trigger and the\noutcome, it is not a finding.** Missing docblocks, short names, inline literals and `print` in a\nCLI are not findings by themselves.\n\nFirst split the code:\n\n- **Statement**: one caller, one implementation, no boundary, no shared state, no untrusted\n  input. Fix real defects inline and add no structure.\n- **Seam**: crosses a process, network, team or trust boundary, touches shared state, or has a\n  side effect that cannot be undone.\n\nAsk these nine questions of every seam. They are where defects hide after the obvious ones are gone.\n\n1. **Input.** What arrives that the code did not expect: missing, wrong type, negative, huge, or\n   a value outside the allowed set? A valid signature or login does not make the values valid.\n2. **Failure.** What does the caller see when a dependency errors, hangs or returns nonsense?\n   Does anything report success after a failure?\n3. **Unknown outcome.** If a charge, send or create times out, it may have happened. What record\n   is left to settle it later?\n4. **Twice.** What happens when the same request, job or webhook runs again, or arrives late?\n5. **At once.** Two callers read, both decide, both write. What stops them? Remember that a\n   lock in one process does not cover other instances.\n6. **Growth.** Which query, list, queue, cache, loop or retry has no limit? Check every endpoint\n   that returns a list, not only the main one.\n7. **Access and exposure.** May this caller touch this particular object? What leaks through\n   logs, error replies or source?\n8. **Rollout.** Old and new versions run side by side during a deploy, and you may roll back.\n   Does each migration, config key and message format survive that?\n9. **One-way doors.** Which choice here is cheap to change today and very expensive once data and\n   clients depend on it: IDs, tenant key, API shape, time, money, deletion?\n\nRank findings by how many people one failure hurts and how hard it is to undo, not by how easy\nthey are to fix.\n\nThen read only the reference that matches what you found:\n\n| The code has | Read |\n|---|---|\n| Remote calls, retries, queues, shared state, bulk writes, caches | `references/reliability.md` |\n| Untrusted input, login, secrets, files, dependencies, CI workflows | `references/security.md` |\n| Something that gets deployed: migrations, probes, telemetry, containers | `references/operations.md` |\n| Stated growth or large numbers, or tables shared by many customers | `references/scale.md` |\n| Several customers\' or people\'s personal data, company buyers, several teams | `references/enterprise.md` |\n| An LLM SDK, a model that picks tools in a loop, or an MCP server | `references/llm-agents.md` |\n| Code in any language that you are about to edit | the first section of `references/languages.md`, and the one for that language |\n\n## 3. Fix\n\nWork through data loss and security, then wrong results, then operability.\n\n- Every changed line serves a finding. Make the smallest change that fixes it, and look for an\n  existing helper in the repo before you write one.\n- Use the logger, validator and error types the project has. If it has none, use the standard\n  library or framework. Add a dependency only when a finding needs it, and check first that the\n  package is real and maintained.\n- Add an interface, wrapper or config module only when two real callers need it today.\n- The contract is what the docs promise. Behaviour that the docs forbid, or that exists only because\n  of the defect, is not a contract: fix it, and mention it under "Before you deploy".\n- If the full fix would break a contract, needs several releases or a major upgrade, do the part that\n  is safe today and list only the rest. Add the new column and write both, start storing the safe\n  form for new records, add the new field beside the old one. A finding goes to a human because it\n  needs a decision, not because it is work.\n- Comment only what the next editor would otherwise break. Never invent history, ticket numbers\n  or load figures. Leave existing warning comments in place.\n- Stay in the working tree. Do not deploy, migrate or delete real data, rotate secrets, use any\n  key or login you find, or rewrite the commit history. Do not stash, reset or discard the user\'s\n  uncommitted work.\n- Take a committed secret out of the code and tell the human to rotate it. Name the file and the\n  setting. Never repeat the value in a report, test, comment or log.\n\nRerun the tests after each group of related fixes.\n\n## 4. Prove\n\n- For each fixed defect, write the test first and watch it fail, then fix it. The test sends the\n  triggering input or event and asserts on the behaviour, including the error path. To try a test\n  against the old code, copy the old version to a temporary folder. At T0 and T1, one test per\n  real defect is enough.\n- Take a larger fix apart: put one part back at a time and run its tests. A part that no test misses is\n  untested. Test it if it matters, and remove it if it serves no finding.\n- Rehearse the deploy you describe. Take the old schema with data in it, run your migration twice,\n  start the new code, and check that the old code still works with the new schema.\n- Run the full tests, linter and type checker again and compare with the first run.\n- Read your own diff once, looking for bugs. Undo any change that serves no finding. Note\n  anything a deploy now needs: a new variable, a new table, an order of steps.\n- If you skipped, loosened or deleted a test, or silenced a linter, say so in the report.\n- If something could not be run, write "not run" and why. Never write that it would pass.\n\n## 5. Report\n\nWith three findings or fewer, put the report in your reply. Otherwise write\n`PRODUCTION_CHANGES.md`, one line per item, and keep the reply to the verdict and the human items.\n\n```markdown\n# Production readiness: <target>\nTier <n>, because <evidence>. Verdict: ready | ready after the human items | not ready\n\n## Before you deploy\nNew settings, migrations and their order, secrets to rotate, how to roll back.\n\n## Fixed\n| ID | Where | What could happen | Fix | Proof (test or command) |\n\n## Needs a human\nThe decision, why it was not made here, and a recommendation.\n\n## Not checked\nWhat was out of scope, could not be run, or cannot be seen from the code.\n\n## Checks run\nCommand, exit code, and result before and after.\n```\n\nLeave out empty sections.\n';
+var SKILL_default = '---\nname: productionize\ndescription: Makes existing code safe to run for real users, from a small CLI to a service at very large scale. Finds defects that cause outages, data loss, breaches or silent errors, fixes the ones that are safe to fix, proves each fix by running it, and reports what still needs a human. Use when asked to productionize, harden or launch-check a codebase, or for a production readiness review. Not for new features or restyling.\nlicense: MIT\nmetadata:\n  version: "3.2.0"\n---\n\n# productionize\n\nThe target is the files, folder or project named in the request. If none is named, it is the whole repository.\n\nProduction means that strangers depend on this code while nobody is watching it. It is ready when a\nnamed owner can notice failure, limit it, recover from it and change the code safely, with proof in\nproportion to the harm it could do. Make the target meet that bar. You are done when every finding is either fixed and\nshown to work, or listed for a human with the reason. A file with no findings is a finished\nfile: leave it untouched. If the user asked only for an audit or review, do steps 1, 2 and 5 and\nedit nothing.\n\n**If the productionize MCP tools are available, use them for what they do better than you.** `scan_repo`\nbefore you change anything: it saves the starting point. `record_finding` for the list of findings.\n`prove_fix` once per test file with all its claims, after your last edit. It also names changed lines that no test needs. `check_gate` before you report, and put its\nevidence table in the report. If the project has other scanners, import their SARIF results with the\nserver\'s `import` command. The scan is a list of places to read, not the audit: most serious\ndefects are not patterns. If a tool is missing or refuses, do the step yourself and say so.\n\n## 1. Scope\n\nRead the docs, manifests, CI, deploy config, schema and tests. Then settle four things.\n\n**What is in.** Skip scratch, example, vendored and generated code, and anything marked as a\nprototype. If the whole target is out of scope, say so and stop.\n\n**The tier.** Pick it from evidence in the repo and name the evidence. If unsure, take the lower\ntier and list what the next one would need.\n\n| Tier | What it is | What it owes |\n|---|---|---|\n| T0 | Script, prototype | No secrets in code, clear errors, a line on how to run it |\n| T1 | Library, CLI | T0, plus checked input, correct exit codes or error types, tests, a lockfile if it has dependencies |\n| T2 | Networked service, scheduled job | T1, plus everything in steps 2 and 3 |\n| T3 | Money, login, personal data, or something others depend on | T2, plus proof by test for retries, duplicates and access rules |\n\nA T3 path inside a smaller project is judged as T3 on its own. Do not add T2 machinery (health\nchecks, metrics, containers, config modules) to T0 or T1 code.\n\n**The real scale.** Take it from docs, schema or config. Never invent traffic or row counts. If\nit is unknown, say so, and flag only code whose cost grows without a limit.\n\n**The contracts.** List what others rely on: public signatures, response fields, exit codes,\nstdout format, names of environment variables, table columns, log and metric names. These stay as they are.\n\nRun the existing tests, linter and type checker now, so that you can tell your failures from old ones.\n\n## 2. Audit\n\nWrite the list of findings before you edit anything. Each one has an ID, the file and line, the input\nor event that triggers it, the bad outcome, and the fix. **If you cannot name the trigger and the\noutcome, it is not a finding.** Missing docblocks, short names, inline literals and `print` in a\nCLI are not findings by themselves.\n\nFirst split the code:\n\n- **Statement**: one caller, one implementation, no boundary, no shared state, no untrusted\n  input. Fix real defects inline and add no structure.\n- **Seam**: crosses a process, network, team or trust boundary, touches shared state, or has a\n  side effect that cannot be undone.\n\nAsk these nine questions of every seam. They are where defects hide after the obvious ones are gone.\n\n1. **Input.** What arrives that the code did not expect: missing, wrong type, negative, huge, or\n   a value outside the allowed set? A valid signature or login does not make the values valid.\n2. **Failure.** What does the caller see when a dependency errors, hangs or returns nonsense?\n   Does anything report success after a failure?\n3. **Unknown outcome.** If a charge, send or create times out, it may have happened. What record\n   is left to settle it later?\n4. **Twice.** What happens when the same request, job or webhook runs again, or arrives late?\n5. **At once.** Two callers read, both decide, both write. What stops them? Remember that a\n   lock in one process does not cover other instances.\n6. **Growth.** Which query, list, queue, cache, loop or retry has no limit? Check every endpoint\n   that returns a list, not only the main one.\n7. **Access and exposure.** May this caller touch this particular object? What leaks through\n   logs, error replies or source?\n8. **Rollout.** Old and new versions run side by side during a deploy, and you may roll back.\n   Does each migration, config key and message format survive that?\n9. **One-way doors.** Which choice here is cheap to change today and very expensive once data and\n   clients depend on it: IDs, tenant key, API shape, time, money, deletion?\n\nRank findings by how many people one failure hurts and how hard it is to undo, not by how easy\nthey are to fix.\n\nThen read only the reference that matches what you found:\n\n| The code has | Read |\n|---|---|\n| Remote calls, retries, queues, shared state, bulk writes, caches | `references/reliability.md` |\n| Untrusted input, login, secrets, files, dependencies, CI workflows | `references/security.md` |\n| Something that gets deployed: migrations, probes, telemetry, containers | `references/operations.md` |\n| Stated growth or large numbers, or tables shared by many customers | `references/scale.md` |\n| Several customers\' or people\'s personal data, company buyers, several teams | `references/enterprise.md` |\n| An LLM SDK, a model that picks tools in a loop, or an MCP server | `references/llm-agents.md` |\n| Code in any language that you are about to edit | the first section of `references/languages.md`, and the one for that language |\n\n## 3. Fix\n\nWork through data loss and security, then wrong results, then operability.\n\n- Every changed line serves a finding. Make the smallest change that fixes it, and look for an\n  existing helper in the repo before you write one.\n- Use the logger, validator and error types the project has. If it has none, use the standard\n  library or framework. Add a dependency only when a finding needs it, and check first that the\n  package is real and maintained.\n- Add an interface, wrapper or config module only when two real callers need it today.\n- The contract is what the docs promise. Behaviour that the docs forbid, or that exists only because\n  of the defect, is not a contract: fix it, and mention it under "Before you deploy".\n- If the full fix would break a contract, needs several releases or a major upgrade, do the part that\n  is safe today and list only the rest. Add the new column and write both, start storing the safe\n  form for new records, add the new field beside the old one. A finding goes to a human because it\n  needs a decision, not because it is work.\n- Comment only what the next editor would otherwise break. Never invent history, ticket numbers\n  or load figures. Leave existing warning comments in place.\n- Stay in the working tree. Do not deploy, migrate or delete real data, rotate secrets, use any\n  key or login you find, or rewrite the commit history. Do not stash, reset or discard the user\'s\n  uncommitted work.\n- Take a committed secret out of the code and tell the human to rotate it. Name the file and the\n  setting. Never repeat the value in a report, test, comment or log.\n\nRerun the tests after each group of related fixes.\n\n## 4. Prove\n\n- For each fixed defect, write the test first and watch it fail, then fix it. The test sends the\n  triggering input or event and asserts on the behaviour, including the error path. To try a test\n  against the old code, copy the old version to a temporary folder. At T0 and T1, one test per\n  real defect is enough.\n- Take a larger fix apart: put one part back at a time and run its tests. A part that no test misses is\n  untested. Test it if it matters, and remove it if it serves no finding.\n- Rehearse the deploy you describe. Take the old schema with data in it, run your migration twice,\n  start the new code, and check that the old code still works with the new schema.\n- Run the full tests, linter and type checker again and compare with the first run.\n- Read your own diff once, looking for bugs. Undo any change that serves no finding. Note\n  anything a deploy now needs: a new variable, a new table, an order of steps.\n- If you skipped, loosened or deleted a test, or silenced a linter, say so in the report.\n- If something could not be run, write "not run" and why. Never write that it would pass.\n\n## 5. Report\n\nWith three findings or fewer, put the report in your reply. Otherwise write\n`PRODUCTION_CHANGES.md`, one line per item, and keep the reply to the verdict and the human items.\n\nGive it these parts, in this order, and leave out the empty ones:\n\n- **Production readiness**, with the name of the target. Below it, one line: the tier and the evidence for it, and the\n  verdict. The verdict is ready, ready after the human items, or not ready.\n- **Before you deploy.** New settings, migrations and their order, secrets to rotate, how to roll back.\n- **Fixed.** A table: ID, where, what could happen, the fix, and the proof (the test or command).\n- **Needs a human.** The decision, why it was not made here, and a recommendation.\n- **Not checked.** What was out of scope, could not be run, or cannot be seen from the code.\n- **Checks run.** Each command, its exit code, and the result before and after.\n';
 
 // ../skills/productionize/references/enterprise.md
 var enterprise_default = "# Enterprise\n\nRead this when the software is sold to companies, holds several customers' data, stores personal\ndata, or has more than one team behind it.\n\nA repository can show design. It cannot show that a restore works, that an alert reaches someone or\nthat access is reviewed. For each item say which it is: **verified** (you ran or read the proof),\n**drafted** (you wrote it, people must adopt it) or **needs a human**. Never fold them into one score.\n\n## Check and fix in code\n\n- **Tenant isolation.** Every query is limited to the caller's organisation, in one shared place and\n  not in each handler. A test signs in as one customer and asks for another's data, for reads,\n  writes, exports, files, caches and background jobs.\n- **Access.** Roles are checked on the server. Admin actions need an admin role, not a hidden button.\n  Removing a user ends their sessions and keys.\n- **Audit log.** Who did what to which object, when, and from where. Append-only, exportable,\n  without secrets. Covers admin actions, permission changes, exports and deletions.\n- **Data lifetime.** Each kind of personal data has a retention period that a job enforces, and an\n  erase path that also reaches files, search, caches, analytics and processors.\n- **Recovery.** Backups are configured, encrypted and kept away from the main account. The restore\n  is a script, not a memory.\n- **Supply chain.** Lockfile, dependency and image scanning, and a software bill of materials built\n  in CI. A security policy says how to report a weakness.\n- **Cost.** Limits on autoscaling, model calls and log volume. Resources carry an owner tag.\n- **Retirement.** Deprecated endpoints warn callers, count their use and give a date.\n\n## Draft for people to adopt\n\n- An owner file: team, contact, tier, what it depends on, and what depends on it.\n- A runbook for each alert: what the user sees, how to check, how to stop the damage, who to call.\n- Targets for availability and latency from the user's side, marked as proposals.\n- Recovery objectives (how much data may be lost, how long it may be down) and a restore drill.\n- A rollback plan for this release, with the step after which there is no way back.\n\n## Leave to people\n\nStaffing on-call, agreeing targets, running drills, signing off risk, legal basis for data,\ncontracts, certifications (SOC 2, ISO 27001), and support promises.\n\nFor products sold in the EU, ask the human whether the Cyber Resilience Act applies. Duties to report\nexploited vulnerabilities and severe incidents began on 11 September 2026. Most others, including the\nbill of materials and support period, begin on 11 December 2027. Do not give legal advice.\n";
@@ -38689,8 +38994,8 @@ var findingInput = external_exports.object({
 function toFinding(input2, ledger, root, knownAtStart) {
   const old = input2.id ? ledger.get(input2.id) : void 0;
   const files = input2.files?.map((file2) => {
-    const rel = posix3.normalize(file2.replaceAll("\\", "/"));
-    if (rel.startsWith("..") || posix3.isAbsolute(rel) || /^[A-Za-z]:/.test(rel) || rel.includes("\0")) throw new UserError(`Outside the project: ${file2}. Use paths relative to the project root.`);
+    const rel = posix4.normalize(file2.replaceAll("\\", "/"));
+    if (rel.startsWith("..") || posix4.isAbsolute(rel) || /^[A-Za-z]:/.test(rel) || rel.includes("\0")) throw new UserError(`Outside the project: ${file2}. Use paths relative to the project root.`);
     if (!existsSync4(join8(root, rel)) && !knownAtStart(rel)) throw new UserError(`No such file in the project: ${file2}.`);
     return rel;
   });
@@ -38707,7 +39012,7 @@ function toFinding(input2, ledger, root, knownAtStart) {
   const sameFiles = old && where.join("\0") === old.files.join("\0");
   return {
     schema: 1,
-    id: old?.id ?? `${slug}-${createHash4("sha256").update(title + "\0" + where[0]).digest("hex").slice(0, 6)}`,
+    id: old?.id ?? `${slug}-${createHash5("sha256").update(title + "\0" + where[0]).digest("hex").slice(0, 6)}`,
     source: old?.source ?? "review",
     ...old?.rule && { rule: old.rule },
     ...old?.line && { line: old.line },
@@ -38879,7 +39184,7 @@ function serverFactory(options) {
             return inputRequired({
               inputRequests: {
                 approve: inputRequired.elicit({
-                  message: `Productionize wants to run tests from this project (first: ${test_file}) with ${runner.label}. They run on temporary copies, but with your rights: they can read files and use the network. This allows such tests until the server stops.`,
+                  message: `Productionize wants to run tests from this project (first: ${test_file}) with ${runner.label}. ${sandboxed() ? "They run on temporary copies, inside the sandbox command you set." : "They run on temporary copies, but with your rights: they can read files and use the network."} This allows such tests until the server stops.`,
                   requestedSchema: external_exports.object({ allow: external_exports.boolean().meta({ title: "Allow this project's tests to run" }) })
                 })
               }
@@ -39013,13 +39318,17 @@ function serverFactory(options) {
 var HELP = `productionize ${package_default.version}
 
   productionize [serve]           Run the MCP server on stdin and stdout
-  productionize scan [path]       List candidates. Writes nothing
-  productionize gate              Check the evidence. Exit code 0 passed, 1 blocked, 2 incomplete
+  productionize scan [path]       List candidates and explain them. Writes nothing
+  productionize import <file>     Take the results of another scanner (SARIF) into the findings
+  productionize gate              Check the evidence. Exit code 0 passed, 1 blocked, 2 incomplete, 3 it could not run
 
   --root <folder>    Project folder. Default: CLAUDE_PROJECT_DIR, then the current folder
   --allow-run        Let the server run the project's tests without asking
-  --base <ref>       gate: compare with this commit instead of the saved start (for CI)
-  --rerun-proofs     gate: run every recorded proof again. Needs --allow-run
+  --sandbox <cmd>    Run tests inside this command, for example bwrap. {temp} is the folder with the copies
+  --base <ref>       gate: judge only what changed since the branch left this commit (for CI)
+  --rerun-proofs     gate: run the proofs of this change again. Needs --allow-run
+  --github           gate: annotate the pull request and write the job summary
+  --sarif <file>     gate: also write the findings in SARIF format
   --json             Machine-readable output
 `;
 async function main() {
@@ -39031,6 +39340,9 @@ async function main() {
       base: { type: "string" },
       "rerun-proofs": { type: "boolean", default: false },
       json: { type: "boolean", default: false },
+      github: { type: "boolean", default: false },
+      sarif: { type: "string" },
+      sandbox: { type: "string" },
       help: { type: "boolean", default: false },
       version: { type: "boolean", default: false }
     }
@@ -39040,6 +39352,7 @@ async function main() {
   const folder = values.root ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
   const allowRun = values["allow-run"] || process.env.PRODUCTIONIZE_ALLOW_RUN === "1";
   const [command = "serve", path2] = positionals;
+  if (values.sandbox !== void 0) useSandbox(folder, values.sandbox);
   if (command === "serve") {
     serveStdio(serverFactory({ root: folder, allowRun, version: package_default.version }));
     console.error(`productionize ${package_default.version} is listening. Project: ${folder}`);
@@ -39051,29 +39364,74 @@ async function main() {
     const { matches: _, ...result } = scan(root, git, path2);
     if (values.json) console.log(JSON.stringify(result, null, 2));
     else {
-      for (const c of result.candidates) console.log(`${c.file}:${c.line}  [${c.severity}] ${c.title}  (${c.rule})`);
+      for (const [id, group] of Map.groupBy(result.candidates, (c) => c.rule)) {
+        const rule = ruleById.get(id);
+        console.log(`${rule.title} [${rule.severity}]
+  What goes wrong: ${rule.risk}
+  What to do: ${rule.fix}`);
+        for (const c of group) console.log(`    ${c.file}:${c.line}`);
+      }
       console.log(`${result.candidates.length} candidates in ${result.files_scanned} files. Read each one; a candidate is not a verdict.${result.incomplete ? ` INCOMPLETE: ${result.incomplete}.` : ""}`);
     }
     return result.incomplete ? 2 : 0;
   }
+  if (command === "import") {
+    if (!path2) throw new UserError("Give the SARIF file: productionize import results.sarif");
+    const full = resolve2(root, path2);
+    const size = statSync2(full, { throwIfNoEntry: false })?.size;
+    if (size === void 0) throw new UserError(`File not found: ${path2}`);
+    if (size > 50 * 1024 * 1024) throw new UserError("The SARIF file is larger than 50 MB.");
+    const { findings, outside, left_out } = readSarif(root, readFileSync7(full, "utf8"));
+    const ledger = new Ledger(root);
+    const known = new Set(ledger.all().map((f) => f.id));
+    const fresh = findings.filter((f) => !known.has(f.id));
+    for (const finding of fresh) ledger.save(finding);
+    console.log(`${findings.length} results read, ${fresh.length} new. Each one is a candidate to judge.${outside ? ` ${outside} outside the project were skipped.` : ""}${left_out ? ` ${left_out} over the limit were left out.` : ""}`);
+    return 0;
+  }
   if (command === "gate") {
     let base;
     if (values.base) {
-      base = git?.commit(values.base) ?? void 0;
-      if (!base) throw new UserError(`No such commit: ${values.base}. In CI, fetch the full history.`);
+      const other = git?.commit(values.base);
+      if (!other) throw new UserError(`No such commit: ${values.base}. In CI, fetch the full history.`);
+      base = git.mergeBase(other) ?? void 0;
+      if (!base) throw new UserError(`This branch and ${values.base} have no commit in common. In CI, fetch the full history.`);
     }
     const ledger = new Ledger(root, base);
     if (values["rerun-proofs"]) {
       if (!git) throw new UserError("--rerun-proofs needs a git repository.");
       if (!allowRun) throw new UserError("--rerun-proofs runs the project's tests. Add --allow-run.");
-      const byTest = Map.groupBy(ledger.all().filter((f) => f.status !== "dismissed" && f.proof?.result === "proven"), (f) => f.proof.test_file);
-      for (const [testFile, findings] of byTest) {
+      const tree = base ? git.tree(base) : void 0;
+      const claimed = ledger.all().filter((f) => f.status !== "dismissed" && f.proof?.result === "proven" && !(tree && isCarried(root, tree, f.id)));
+      const refuse = (id, detail) => {
+        const finding = ledger.get(id);
+        ledger.save({ ...finding, proof: { ...finding.proof, result: "inconclusive", detail } });
+        console.error(`${id}: inconclusive. ${detail}`);
+      };
+      const changed = (rel) => {
+        const blob = tree?.get(rel);
+        return !isTest(rel) && hashFile(root, rel) !== (blob ? hashOf(git.blob(blob)) : null);
+      };
+      const here = claimed.filter((f) => !tree || f.files.some(changed));
+      for (const f of claimed) if (!here.includes(f)) refuse(f.id, "Its fix is not part of this change, so the proof could not be run again.");
+      for (const [testFile, findings] of Map.groupBy(here, (f) => f.proof.test_file)) {
         const claims = findings.map((f) => ({ finding_id: f.id, test_name: f.proof.test_name }));
-        for (const r of (await proveFixes({ root, git, ledger, runner: runnerFor(root, git, testFile), testFile, claims, timeoutMs: 12e4, force: true })).results) console.error(`${r.finding_id}: ${r.result}. ${r.detail}`);
+        try {
+          for (const r of (await proveFixes({ root, git, ledger, runner: runnerFor(root, git, testFile), testFile, claims, timeoutMs: 12e4, force: true })).results) console.error(`${r.finding_id}: ${r.result}. ${r.detail}`);
+        } catch (error62) {
+          if (!(error62 instanceof UserError)) throw error62;
+          for (const f of findings) refuse(f.id, error62.message);
+        }
       }
     }
     const gate = checkGate(root, git, ledger);
-    if (values.json) console.log(JSON.stringify(gate, null, 2));
+    const prefix = git?.prefix() ?? "";
+    if (values.sarif) writeFileSync5(resolve2(values.sarif), writeSarif(gate, package_default.version, prefix));
+    if (values.github) {
+      for (const remark of annotations(gate, prefix)) console.log(remark);
+      if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(gate));
+    }
+    if (values.json) console.log(JSON.stringify({ productionize: package_default.version, checked_at: (/* @__PURE__ */ new Date()).toISOString(), commit: git?.commit() ?? null, base: base ?? null, ...gate }, null, 2));
     else console.log([...gate.blockers.map((b) => `BLOCKED  ${b}`), ...gate.gaps.map((g) => `GAP      ${g}`), "", evidenceTable(gate)].join("\n"));
     return { passed: 0, blocked: 1, incomplete: 2 }[gate.gate];
   }
@@ -39085,7 +39443,7 @@ try {
   const code = await main();
   if (code !== void 0) process.exitCode = code;
 } catch (error62) {
-  if (!(error62 instanceof UserError) && error62.code?.startsWith("ERR_PARSE_ARGS") !== true) throw error62;
-  console.error(error62.message);
+  const mistake = error62 instanceof UserError || error62.code?.startsWith("ERR_PARSE_ARGS");
+  console.error(mistake ? error62.message : error62);
   process.exitCode = 3;
 }

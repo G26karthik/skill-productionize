@@ -8,6 +8,8 @@ breaches and silent errors. An MCP server then **proves each fix by machine**: i
 with and without the fix, and accepts it only if the test fails in one and passes in the other. It then takes the fix apart and names
 changed lines that no test needs. Works for JavaScript, TypeScript, Python, Go, Rust, Java, Kotlin, C#, PHP and Ruby ([test tools](docs/mcp.md#languages)).
 
+In a pull request it judges only what the change touches, so it can be switched on in an old project ([GitHub action](docs/mcp.md#in-ci)).
+
 It also knows when to stop. Every edit has to serve a finding with a named trigger and a bad outcome, so a healthy file stays
 untouched and a small CLI does not get a service's machinery.
 

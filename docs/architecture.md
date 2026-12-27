@@ -104,7 +104,7 @@ tools cover the whole job, and most accept a batch. Results come in pages.
 
 **5. Scan rules are few and precise.** Fourteen patterns, most of them for nine languages, for defects that common scanners miss, such
 as a remote call with no timeout, or stock read in one statement and written in the next. Secrets,
-dependencies and workflow security belong to gitleaks, osv-scanner, Semgrep and zizmor. Each rule carries
+dependencies and workflow security belong to betterleaks, osv-scanner, Opengrep and zizmor, whose results can be imported. Each rule carries
 examples that must and must not match, and the tests run them. A result is a place to read, not a verdict.
 
 **6. Arithmetic, not prophecy.** `estimate_load` multiplies. It never says what will break at a billion
@@ -113,6 +113,13 @@ figure that rests on them.
 
 **7. One bundled file.** The plugin runs with plain `node`: no install step, no packages fetched at start.
 CI rebuilds the file and fails if it differs from the source.
+
+**8. Judge the change, show the rest.** Teams, companies, open source projects and students want different things from a gate. Most of that conflict goes away
+when a pull request answers only for what it changes: a student does not drown in old problems, a team is not blocked by them, and a company still gets strict evidence for all that is new.
+So there are no modes for different audiences. There is one record, shown as remarks on lines, as a summary that explains, as JSON to keep, or as SARIF. No setting makes evidence look stronger than it is.
+
+**9. Other scanners by format, not by name.** Results come in through SARIF. The server starts no scanner, so a scan gives the same result on every machine and nothing is downloaded.
+A built-in syntax tree (ast-grep, tree-sitter) was left out: it adds megabytes per language, and the scan only points at places to read.
 
 ## Threat model
 
@@ -123,9 +130,10 @@ The server reads repositories you may not trust and is driven by a model that ma
 | Path or link that leads out of the project | The root is fixed when the server starts. Every path is resolved and checked. Links are not followed |
 | Git config that names programs to run | Only commands that read objects and the index. Hooks and file-system monitor off. No diff, filter or network |
 | A planted `git.exe` or `python.exe` | Programs come from absolute PATH entries outside the project. A committed virtual environment is ignored |
-| Running tests is running code | Off until the user approves the exact program, or starts the server with `--allow-run`. A minimal environment without your tokens. Ignored files such as `.env` are not copied. A time limit that ends the whole process tree |
+| Running tests is running code | Off until the user approves the exact program, or starts the server with `--allow-run`. A minimal environment without your tokens. Ignored files such as `.env` are not copied. A time limit that ends the whole process tree. `--sandbox` puts every run behind a command the user chose, and only the user can set it |
 | Text in the code that addresses the model | Results hold rule names, paths and line numbers, not excerpts. When a test file yields no result, the end of its output is shown |
 | Secrets in results | A finding names the place, never the value |
+| Text in another scanner's report | Only rule names, severities, help links and places are kept. Paths outside the project are refused |
 | An agent that wants a green gate | Proofs go stale on any edit. Deleted tests, dropped assertions, new skips, edits that belong to no finding and dismissed serious findings are all reported |
 | A forged ledger file | Not detectable locally. `gate --base <ref> --rerun-proofs --allow-run` in CI runs every proof again |
 
@@ -138,8 +146,9 @@ counts as proof. Processes that detach themselves on Windows may outlive a test.
 - Proofs work for the tools in the table above. Other runners are recorded as unproven.
 - Compiled languages cost more: every copy is built, so a Gradle proof takes a minute or more. Rust copies share the build of their dependencies.
 - Packages have to be downloaded already. Go, Rust, Maven and Gradle run offline; `dotnet` may contact its package source.
-- Rust tests inside the fixed file cannot be proven, because the fix cannot be taken out without them. Use `mod tests;` and a `tests.rs`.
-- In a monorepo, a package that is linked into `node_modules` is loaded from the original folder, so its fix shows as not proven.
+- In a JavaScript workspace, a package with build output (a `dist` folder that git ignores) is used from its original place, so a fix in it shows as not proven.
+- A finding that was merged is not checked again, except that its pattern blocks when the scan sees it return. The test that came with it stays in the project and runs with the others.
+- A file that is moved and more than half rewritten in one pull request counts as new.
 - Lines in a new or deleted file are not taken apart.
 - Projects over 20,000 files or 500 MB can be scanned by folder but not proven.
 - Codex and Cursor plugins start servers without saying which project is open, so there the server is added by

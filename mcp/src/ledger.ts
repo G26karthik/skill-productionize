@@ -79,11 +79,18 @@ export function untestedLines(root: string, findings: Finding[]): string[] {
 export class Ledger {
   readonly #root: string;
   readonly #base: string | undefined;
+  /** With a base, new results stay in memory: a check in CI, or the same command on a laptop, changes no file. */
+  readonly #unsaved = new Map<string, Finding>();
 
   /** With a base commit, compares with that commit and ignores the saved start. For CI. */
   constructor(root: string, base?: string) {
     this.#root = root;
     this.#base = base;
+  }
+
+  /** The commit to compare with in CI. Undefined in a local run, which has a saved start. */
+  get base(): string | undefined {
+    return this.#base;
   }
 
   #dir(...parts: string[]): string {
@@ -140,7 +147,7 @@ export class Ledger {
     return readdirSync(dir).filter((name) => name.endsWith(".json") && !name.startsWith(".")).sort().map((name) => {
       const finding = this.#read(join(dir, name), findingSchema);
       if (name !== `${finding.id}.json`) throw new UserError(`${DIR}/findings/${name} holds a different ID. Restore it from git.`);
-      return finding;
+      return this.#unsaved.get(finding.id) ?? finding;
     });
   }
 
@@ -151,6 +158,7 @@ export class Ledger {
   }
 
   save(finding: Finding): void {
+    if (this.#base) return void this.#unsaved.set(finding.id, finding);
     this.#write(this.#dir("findings"), `${finding.id}.json`, JSON.stringify(findingSchema.parse(finding), null, 2) + "\n");
   }
 

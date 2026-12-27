@@ -3,7 +3,7 @@ name: productionize
 description: Makes existing code safe to run for real users, from a small CLI to a service at very large scale. Finds defects that cause outages, data loss, breaches or silent errors, fixes the ones that are safe to fix, proves each fix by running it, and reports what still needs a human. Use when asked to productionize, harden or launch-check a codebase, or for a production readiness review. Not for new features or restyling.
 license: MIT
 metadata:
-  version: "3.1.0"
+  version: "3.2.0"
 ---
 
 # productionize
@@ -20,7 +20,8 @@ edit nothing.
 **If the productionize MCP tools are available, use them for what they do better than you.** `scan_repo`
 before you change anything: it saves the starting point. `record_finding` for the list of findings.
 `prove_fix` once per test file with all its claims, after your last edit. It also names changed lines that no test needs. `check_gate` before you report, and put its
-evidence table in the report. The scan is a list of places to read, not the audit: most serious
+evidence table in the report. If the project has other scanners, import their SARIF results with the
+server's `import` command. The scan is a list of places to read, not the audit: most serious
 defects are not patterns. If a tool is missing or refuses, do the step yourself and say so.
 
 ## 1. Scope
@@ -53,7 +54,7 @@ Run the existing tests, linter and type checker now, so that you can tell your f
 
 ## 2. Audit
 
-Write the list of findings before you edit anything. Each one has an ID, `file:line`, the input
+Write the list of findings before you edit anything. Each one has an ID, the file and line, the input
 or event that triggers it, the bad outcome, and the fix. **If you cannot name the trigger and the
 outcome, it is not a finding.** Missing docblocks, short names, inline literals and `print` in a
 CLI are not findings by themselves.
@@ -147,24 +148,12 @@ Rerun the tests after each group of related fixes.
 With three findings or fewer, put the report in your reply. Otherwise write
 `PRODUCTION_CHANGES.md`, one line per item, and keep the reply to the verdict and the human items.
 
-```markdown
-# Production readiness: <target>
-Tier <n>, because <evidence>. Verdict: ready | ready after the human items | not ready
+Give it these parts, in this order, and leave out the empty ones:
 
-## Before you deploy
-New settings, migrations and their order, secrets to rotate, how to roll back.
-
-## Fixed
-| ID | Where | What could happen | Fix | Proof (test or command) |
-
-## Needs a human
-The decision, why it was not made here, and a recommendation.
-
-## Not checked
-What was out of scope, could not be run, or cannot be seen from the code.
-
-## Checks run
-Command, exit code, and result before and after.
-```
-
-Leave out empty sections.
+- **Production readiness**, with the name of the target. Below it, one line: the tier and the evidence for it, and the
+  verdict. The verdict is ready, ready after the human items, or not ready.
+- **Before you deploy.** New settings, migrations and their order, secrets to rotate, how to roll back.
+- **Fixed.** A table: ID, where, what could happen, the fix, and the proof (the test or command).
+- **Needs a human.** The decision, why it was not made here, and a recommendation.
+- **Not checked.** What was out of scope, could not be run, or cannot be seen from the code.
+- **Checks run.** Each command, its exit code, and the result before and after.

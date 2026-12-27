@@ -1,4 +1,4 @@
-import { languageOf, mask } from "./source.ts";
+import { languageOf, lineAt, mask } from "./source.ts";
 
 /** One run of changed lines. `from` and `to` are line numbers in the new text, counted from 0, end not included. */
 export interface Piece {
@@ -58,3 +58,28 @@ export function codePieces(path: string, before: string, after: string): { lines
     pieces: pieces(before.split("\n"), lines).filter((piece) => squeeze(code.slice(piece.from, piece.to)) !== squeeze(mask(piece.old.join("\n"), language).code.split("\n"))),
   };
 }
+
+/** Rust keeps unit tests in the source file, in a block of their own. Offsets of that block, or null. */
+export function testBlock(text: string): { from: number; to: number } | null {
+  const { bare } = mask(text, "rs");
+  const start = /^#\[cfg\(test\)\]\s*(?:#\[[^\n]*\]\s*)*mod\s+\w+\s*\{/m.exec(bare);
+  if (!start) return null;
+  let depth = 0;
+  for (let at = start.index + start[0].length - 1; at < bare.length; at++) {
+    if (bare[at] === "{") depth++;
+    else if (bare[at] === "}" && --depth === 0) return { from: start.index, to: at + 1 };
+  }
+  return null;
+}
+
+/** The old code with the new tests, so that a fix can be taken out without its tests. */
+export function oldCodeNewTests(before: string, after: string): string | null {
+  const now = testBlock(after);
+  if (!now) return null;
+  const then = testBlock(before);
+  const code = then ? before.slice(0, then.from) + before.slice(then.to) : before;
+  return code.trimEnd() + "\n\n" + after.slice(now.from, now.to) + "\n";
+}
+
+/** The first line of the test block, or 1 when the whole file is tests. */
+export const firstTestLine = (text: string) => lineAt(text, testBlock(text)?.from ?? 0);

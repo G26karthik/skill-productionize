@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, posix } from "node:path";
+import { firstTestLine } from "./pieces.ts";
 import { execute, type Runner, type TestOutcome, type TestRun } from "./process.ts";
 import { findOnPath, findProgram, UserError } from "./project.ts";
 
@@ -161,12 +162,13 @@ function rustRunner(root: string, rel: string): Runner {
 /** Rust reports every failure as a panic, with its place. An assertion is a panic whose place in the test file is an assertion. */
 export function readRust(output: string, test: string, source: string): TestOutcome[] {
   const lines = source.split(/\r?\n/);
+  const first = firstTestLine(source);
   const sections = new Map(output.split(/^(?=---- .+ stdout ----$)/m).slice(1).map((part) => [/^---- (.+) stdout ----/.exec(part)![1]!, part]));
   return [...output.matchAll(/^test (.+?)(?: - should panic)? \.\.\. (ok|FAILED|ignored)/gm)].map(([, name, word]) => {
     const section = sections.get(name!) ?? "";
     const panic = [...section.matchAll(/^thread .* panicked at (.+):(\d+):(\d+):$/gm)].at(-1);
     const here = panic && ("/" + test).endsWith("/" + panic[1]!.replaceAll("\\", "/").replace(/^\.\//, ""));
-    const code = here ? (lines[Number(panic[2]) - 1] ?? "").slice(Number(panic[3]) - 1) : "";
+    const code = here && Number(panic[2]) >= first ? (lines[Number(panic[2]) - 1] ?? "").slice(Number(panic[3]) - 1) : "";
     return {
       name: name!, outcome: word === "ok" ? "passed" : word === "ignored" ? "skipped" : "failed",
       assertion: word === "FAILED" && (/^(?:\w+::)*(?:debug_)?(?:assert\w*|panic|unreachable)!/.test(code) || /^note: test did not panic as expected/m.test(section)),

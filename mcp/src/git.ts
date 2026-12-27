@@ -48,6 +48,15 @@ export class Git {
     }
   }
 
+  /** Where the current commit and another one parted, or null when they share no history. */
+  mergeBase(commit: string): string | null {
+    try {
+      return this.#run("merge-base", commit, "HEAD").toString().trim() || null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Tracked files plus new files that are not ignored. */
   files(): string[] {
     const list = this.#run("ls-files", "-z", "--cached", "--others", "--exclude-standard").toString();
@@ -66,6 +75,19 @@ export class Git {
       if (match) tree.set(match[2]!, match[1]!);
     }
     return tree;
+  }
+
+  /** New path to old path, for files that were moved between a commit and HEAD. */
+  renames(from: string): Map<string, string> {
+    const parts = this.#run("diff-tree", "-r", "-z", "-M", "--relative", "--name-status", "--diff-filter=R", from, "HEAD").toString().split("\0");
+    const moved = new Map<string, string>();
+    for (let i = 0; i + 2 < parts.length; i += 3) moved.set(parts[i + 2]!, parts[i + 1]!);
+    return moved;
+  }
+
+  /** Where the project lies in the repository: "" at the top, or for example "app/". */
+  prefix(): string {
+    return this.#run("rev-parse", "--show-prefix").toString().trim();
   }
 
   blob(id: string): Buffer {

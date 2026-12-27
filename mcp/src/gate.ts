@@ -1,10 +1,10 @@
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Git } from "./git.ts";
+import { type Git, sameAsBlob } from "./git.ts";
 import { type Finding, hashOf, isFresh, type Ledger, untestedLines } from "./ledger.ts";
 import { isSource, isTest } from "./project.ts";
 import { languageOf, ruleById } from "./rules.ts";
-import { listFiles, scan } from "./scan.ts";
+import { candidateIds, listFiles, scan } from "./scan.ts";
 
 export const STATES = ["proven", "settled_by_scan", "unproven", "stale_proof", "open", "unjudged", "needs_human", "dismissed"] as const;
 export type State = (typeof STATES)[number];
@@ -15,7 +15,15 @@ export interface Judged {
   severity: Finding["severity"];
   state: State;
   files: string[];
+  line?: number;
   note: string;
+  /** What sets it off and what goes wrong. */
+  trigger: string;
+  outcome: string;
+  /** The scan rule's advice, when there is one. */
+  advice?: string;
+  /** Why it blocks the gate. */
+  blocks?: string;
 }
 export interface Gate {
   /** Never "ready": the server can check evidence, not whether anything was missed. */
@@ -24,6 +32,8 @@ export interface Gate {
   blockers: string[];
   gaps: string[];
   findings: Judged[];
+  /** Findings and candidates that were there before this change. Only counted when comparing with a base. */
+  existing: number;
   /** Changed files that no finding mentions. */
   unexplained_changes: string[];
   /** Deleted tests, dropped assertions and new suppressions. */
@@ -32,6 +42,7 @@ export interface Gate {
   untested_lines: string[];
 }
 
+const MAX_COMPARED = 5 * 1024 * 1024;
 const SUPPRESSION =
   /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo)\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
 const ASSERTION = /\b[aA]ssert\w*\b|\bt\.(?:Error|Fatal)f?\(|\.Should\(|\bmust_\w+|\bexpect\s*\(|\brequire\.\w+\(/g;
@@ -53,39 +64,100 @@ function judge(finding: Finding, live: Set<string>, root: string): [State, strin
   return ["open", proof ? `Last proof attempt: ${proof.detail}` : ""];
 }
 
+const recordPath = (id: string) => `.productionize/findings/${id}.json`;
+
+/** True when the base branch already has this finding, word for word. It was looked at when it was merged. */
+export function isCarried(root: string, tree: Map<string, string>, id: string): boolean {
+  const blob = tree.get(recordPath(id));
+  return blob !== undefined && sameAsBlob(readFileSync(join(root, recordPath(id))), blob);
+}
+
+const BLOCKS: Partial<Record<State, string>> = {
+  open: "still open", needs_human: "waits for a person", dismissed: "was dismissed; a person should confirm that",
+};
+
+/**
+ * Judges the work. Against a saved start, that is the whole project. Against a base commit, as in CI, it is
+ * only what changed since: a pull request does not answer for the code that was there before it.
+ */
 export function checkGate(root: string, git: Git | null, ledger: Ledger): Gate {
-  const current = scan(root, git);
+  const all = ledger.all();
+  const baseTree = git && ledger.base ? git.tree(ledger.base) : undefined;
+  const renames = baseTree ? git!.renames(ledger.base!) : new Map<string, string>();
+  const files = listFiles(root, git);
+  const changed = baseTree && new Set(files.filter((rel) => {
+    const stat = lstatSync(join(root, rel), { throwIfNoEntry: false });
+    const blob = baseTree.get(rel);
+    return stat?.isFile() && (!blob || (stat.size <= MAX_COMPARED && !sameAsBlob(readFileSync(join(root, rel)), blob)));
+  }));
+  const current = scan(root, git, "", changed);
   const live = new Set(current.matches.keys());
-  const recorded = ledger.all();
+  // A file that was not read cannot show that a pattern is gone.
+  const unseen = new Set(current.unread);
+  for (const finding of all) if (finding.files.some((rel) => unseen.has(rel))) live.add(finding.id);
+  const recorded = baseTree ? all.filter((finding) => !isCarried(root, baseTree, finding.id)) : all;
+  let existing = all.length - recorded.length;
   const findings = recorded.map((finding): Judged => {
     const [state, note] = judge(finding, live, root);
-    return { id: finding.id, title: finding.title, severity: finding.severity, state, files: finding.files, note };
+    const { id, title, severity, files, line, trigger, outcome } = finding;
+    return { id, title, severity, state, files, ...(line && { line }), note, trigger, outcome, advice: finding.rule && ruleById.get(finding.rule)?.fix };
   });
-  const known = new Set(recorded.map((finding) => finding.id));
+  const allIds = new Set(all.map((finding) => finding.id));
+  // A merged finding says nothing about a defect that comes back, unless a person decided that it is none.
+  const known = new Set([...recorded, ...all.filter((finding) => finding.status === "dismissed")].map((finding) => finding.id));
+  const before = new Map<string, Map<string, unknown>>();
+  const wasThere = (rel: string, id: string) => {
+    if (changed && !changed.has(rel)) return true;
+    const blob = baseTree?.get(rel) ?? baseTree?.get(renames.get(rel) ?? "");
+    if (!blob) return false;
+    if (!before.has(rel)) before.set(rel, candidateIds(rel, git!.blob(blob).toString("utf8")));
+    return before.get(rel)!.has(id);
+  };
   for (const { id, title, severity, file, line } of current.candidates) {
-    if (!known.has(id)) findings.push({ id, title, severity, state: "unjudged", files: [file], note: `New since the last scan_repo, line ${line}.` });
+    if (known.has(id)) continue;
+    if (wasThere(file, id)) existing += allIds.has(id) ? 0 : 1;
+    else {
+      const { risk, fix } = current.matches.get(id)!.rule;
+      findings.push({ id, title, severity, state: "unjudged", files: [file], line, note: baseTree ? `New in this change, line ${line}.` : `New since the last scan_repo, line ${line}.`, trigger: "Found by a pattern. Not judged yet.", outcome: risk, advice: fix });
+    }
+  }
+
+  const serious = (f: Judged) => f.severity === "critical" || f.severity === "high";
+  for (const f of findings) {
+    if (f.state === "unjudged") f.blocks = `is not judged yet (${f.files[0]})`;
+    else if (f.state === "stale_proof") f.blocks = "changed after it was proven";
+    else if (f.state === "unproven" && baseTree && serious(f)) f.blocks = `is ${f.severity} and its fix has no proof`;
+    else if (BLOCKS[f.state] && serious(f)) f.blocks = f.state === "needs_human" ? `is ${f.severity} and waits for a person` : `is ${f.severity} and ${BLOCKS[f.state]}`;
   }
 
   const unexplained: string[] = [];
   const weakened: string[] = [];
+  const deleted: string[] = [];
   const gaps: string[] = [];
   if (!git) gaps.push("This is not a git repository, so changes and tests could not be compared with the start.");
   else if (!ledger.hasStart()) gaps.push("No starting point was recorded, so changes could not be checked. Run scan_repo before changing code.");
   else {
-    const files = listFiles(root, git);
     const start = ledger.start(git, files);
     const tree = git.tree(start.base);
+    if (baseTree) {
+      for (const path of baseTree.keys()) {
+        const id = /^\.productionize\/findings\/([^/]+)\.json$/.exec(path)?.[1];
+        if (id && !allIds.has(id)) deleted.push(`${id}: finding deleted`);
+      }
+    }
     const explained = new Set(recorded.filter((f) => f.status !== "candidate").flatMap((f) => [...f.files, f.proof?.test_file ?? ""]));
+    const moved = new Set(renames.values());
     for (const rel of new Set([...files, ...tree.keys()])) {
       if (rel.startsWith(".productionize/") || rel === "PRODUCTION_CHANGES.md") continue;
       const stat = lstatSync(join(root, rel), { throwIfNoEntry: false });
-      if (stat && (!stat.isFile() || stat.size > 5 * 1024 * 1024)) continue;
+      if (stat && (!stat.isFile() || stat.size > MAX_COMPARED || (changed && !changed.has(rel)))) continue;
       const now = stat ? readFileSync(join(root, rel)) : null;
-      const original = ledger.original(git, start, tree, rel);
+      const from = renames.get(rel);
+      const original = ledger.original(git, start, tree, from && !tree.has(rel) ? from : rel);
       if ((now && hashOf(now)) === (original && hashOf(original))) continue;
       if (!explained.has(rel) && !isTest(rel)) unexplained.push(rel);
       if (!now) {
-        if (isTest(rel)) weakened.push(`${rel}: test file deleted`);
+        if (isTest(rel) && !moved.has(rel)) weakened.push(`${rel}: test file deleted`);
         continue;
       }
       if (languageOf(rel) === "other" || !isSource(rel)) continue;
@@ -102,23 +174,30 @@ export function checkGate(root: string, git: Git | null, ledger: Ledger): Gate {
 
   const counts: Gate["counts"] = {};
   for (const { state } of findings) counts[state] = (counts[state] ?? 0) + 1;
-  const serious = (f: Judged) => f.severity === "critical" || f.severity === "high";
+  // In a pull request, people change tests for many good reasons. Only the tests behind a proof are guarded there.
+  const guarded = new Set(all.flatMap((f) => (f.proof ? [f.proof.test_file] : [])));
+  for (const [to, from] of renames) if (guarded.has(from)) guarded.add(to);
+  const isGuarded = (item: string) => !baseTree || guarded.has(item.slice(0, item.search(/:(?:\d+)?(?::|\s)/)));
+  const remarks = weakened.filter((item) => !isGuarded(item));
+  const order: State[] = ["unjudged", "stale_proof", "unproven", "open", "needs_human", "dismissed"];
   const blockers = [
-    ...findings.filter((f) => f.state === "unjudged").map((f) => `${f.id} is not judged yet (${f.files[0]})`),
-    ...findings.filter((f) => f.state === "stale_proof").map((f) => `${f.id} changed after it was proven`),
-    ...findings.filter((f) => f.state === "open" && serious(f)).map((f) => `${f.id} is ${f.severity} and still open`),
-    ...findings.filter((f) => f.state === "needs_human" && serious(f)).map((f) => `${f.id} is ${f.severity} and waits for a person`),
-    ...findings.filter((f) => f.state === "dismissed" && serious(f)).map((f) => `${f.id} is ${f.severity} and was dismissed; a person should confirm that`),
-    ...weakened,
+    ...order.flatMap((state) => findings.filter((f) => f.state === state && f.blocks).map((f) => `${f.id} ${f.blocks}`)),
+    ...weakened.filter(isGuarded), ...deleted,
   ];
-  if (current.incomplete) gaps.push(`The scan did not cover everything: ${current.incomplete}.`);
-  if (counts.unproven) gaps.push(`${counts.unproven} fix(es) have no proof.`);
+  if (changed) {
+    const unread = [...unseen].filter((rel) => changed.has(rel)).sort();
+    if (unread.length > 0) gaps.push(`${unread.length} changed file(s) could not be scanned, because they are too large or look generated. Read them yourself: ${unread.slice(0, 10).join(", ")}.`);
+  } else if (current.incomplete) gaps.push(`The scan did not cover everything: ${current.incomplete}.`);
+  const unproven = findings.filter((f) => f.state === "unproven" && !f.blocks).length;
+  if (unproven) gaps.push(`${unproven} fix(es) have no proof.`);
   if (counts.open && !blockers.some((b) => b.endsWith("still open"))) gaps.push(`${counts.open} finding(s) of medium or low severity are open.`);
-  if (unexplained.length > 0) gaps.push(`${unexplained.length} changed file(s) belong to no finding.`);
-  if (findings.length === 0) gaps.push("Nothing is recorded. An empty ledger is not evidence of a healthy project.");
+  if (remarks.length > 0) gaps.push(`${remarks.length} test or check got weaker: ${remarks.slice(0, 5).join("; ")}.`);
+  // An ordinary pull request has changes without findings, and that is fine.
+  if (unexplained.length > 0 && !baseTree) gaps.push(`${unexplained.length} changed file(s) belong to no finding.`);
+  if (findings.length === 0 && !baseTree) gaps.push("Nothing is recorded. An empty ledger is not evidence of a healthy project.");
   return {
     gate: blockers.length > 0 ? "blocked" : gaps.length > 0 ? "incomplete" : "passed",
-    counts, blockers, gaps, findings, unexplained_changes: unexplained.sort(), weakened_checks: weakened, untested_lines: untestedLines(root, recorded),
+    counts, blockers, gaps, findings, existing, unexplained_changes: unexplained.sort(), weakened_checks: weakened, untested_lines: untestedLines(root, all),
   };
 }
 
@@ -126,6 +205,7 @@ export function checkGate(root: string, git: Git | null, ledger: Ledger): Gate {
 export function evidenceTable(gate: Gate): string {
   const cell = (text: string) => text.replace(/\s+/g, " ").replaceAll("|", "\\|");
   const rows = gate.findings.map((f) => `| ${f.id} | ${f.severity} | ${cell(f.files.join(", "))} | ${f.state.replaceAll("_", " ")} | ${cell(f.note)} |`);
+  const older = gate.existing > 0 ? ["", `${gate.existing} finding(s) and candidate(s) were there before this change and are not judged here.`] : [];
   const untested = gate.untested_lines.length > 0 ? ["", `Changed lines that no proof needs: ${gate.untested_lines.slice(0, 20).join(", ")}${gate.untested_lines.length > 20 ? ` and ${gate.untested_lines.length - 20} more` : ""}.`] : [];
-  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows, ...untested].join("\n");
+  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows, ...older, ...untested].join("\n");
 }

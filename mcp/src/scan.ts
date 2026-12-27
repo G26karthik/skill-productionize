@@ -33,6 +33,8 @@ export interface Scan {
   skipped: Record<string, number>;
   /** Why the result does not cover everything. Null when it does. */
   incomplete: string | null;
+  /** Code files that were not read: too large, generated, or out of time. */
+  unread: string[];
 }
 
 const SIGNALS: { tier: 1 | 2 | 3; because: string; path?: RegExp; text?: RegExp }[] = [
@@ -49,13 +51,27 @@ export function listFiles(root: string, git: Git | null): string[] {
   return git ? git.files() : walk(root, MAX_FILES);
 }
 
-/** Same code gives the same ID, even when lines above it move. */
-function fingerprint(match: Match, occurrence: number): string {
-  const hash = createHash("sha256").update([match.rule.id, match.path, match.snippet, occurrence].join("\0")).digest("hex");
-  return `${match.rule.id}-${hash.slice(0, 8)}`;
+/** Gives each match an ID. Same code gives the same ID, even when lines above it move. */
+function identify(matches: Match[]): Map<string, Match> {
+  const seen = new Map<string, number>();
+  return new Map(matches.map((match) => {
+    const key = [match.rule.id, match.path, match.snippet].join("\0");
+    const occurrence = (seen.get(key) ?? 0) + 1;
+    seen.set(key, occurrence);
+    return [`${match.rule.id}-${createHash("sha256").update(`${key}\0${occurrence}`).digest("hex").slice(0, 8)}`, match];
+  }));
 }
 
-export function scan(root: string, git: Git | null, folder = ""): Scan {
+const matchesIn = (rel: string, text: string) => {
+  const language = languageOf(rel);
+  return language === "other" ? [] : applyRules({ path: rel, language, text, ...mask(text, language) });
+};
+
+/** IDs of the candidates in one text, for example an earlier version of a file. */
+export const candidateIds = (rel: string, text: string) => identify(matchesIn(rel, text));
+
+/** With `first`, those files are read before all others and no candidate is cut off. */
+export function scan(root: string, git: Git | null, folder = "", first?: Set<string>): Scan {
   const scope = path.normalize(folder.replaceAll("\\", "/")).replace(/^\.?\/?$|\/$/g, "");
   if (scope.startsWith("..") || path.isAbsolute(scope)) throw new UserError("path must be a folder or file inside the project, relative to its root.");
   const wanted = listFiles(root, git).filter((rel) => isSource(rel) && (!scope || rel === scope || rel.startsWith(scope + "/")));
@@ -63,18 +79,22 @@ export function scan(root: string, git: Git | null, folder = ""): Scan {
 
   const deadline = Date.now() + MAX_MS;
   const result: Scan = {
-    candidates: [], matches: new Map(), languages: {}, signals: [], suggested_tier: 0, files_scanned: 0, skipped: {}, incomplete: null,
+    candidates: [], matches: new Map(), languages: {}, signals: [], suggested_tier: 0, files_scanned: 0, skipped: {}, incomplete: null, unread: [],
   };
-  const seen = new Map<string, number>();
   const found: Match[] = [];
-  for (const rel of wanted.slice(0, MAX_FILES)) {
+  const ordered = first ? [...wanted.filter((rel) => first.has(rel)), ...wanted.filter((rel) => !first.has(rel))] : wanted;
+  const unread = (files: string[]) => result.unread.push(...files.filter((rel) => languageOf(rel) !== "other" && !isTest(rel)));
+  unread(ordered.slice(MAX_FILES));
+  for (const [index, rel] of ordered.slice(0, MAX_FILES).entries()) {
     if (Date.now() > deadline) {
+      unread(ordered.slice(index, MAX_FILES));
       result.incomplete = `stopped after ${MAX_MS / 1000} seconds; scan one folder at a time with path`;
       break;
     }
     const file = readSource(root, rel);
     if ("skipped" in file) {
       result.skipped[file.skipped] = (result.skipped[file.skipped] ?? 0) + 1;
+      if (file.skipped !== "missing") unread([rel]);
       continue;
     }
     result.files_scanned++;
@@ -96,18 +116,13 @@ export function scan(root: string, git: Git | null, folder = ""): Scan {
   // Old migrations have already run. Only the newest three in a folder can still be changed.
   const newest = (rel: string) =>
     wanted.filter((other) => path.dirname(other) === path.dirname(rel) && path.extname(other) === path.extname(rel)).slice(-3).includes(rel);
-  for (const match of found) {
-    if (match.rule.id === "breaking-migration" && !newest(match.path)) continue;
-    const key = [match.rule.id, match.path, match.snippet].join("\0");
-    const occurrence = (seen.get(key) ?? 0) + 1;
-    seen.set(key, occurrence);
-    const id = fingerprint(match, occurrence);
+  for (const [id, match] of identify(found.filter((match) => match.rule.id !== "breaking-migration" || newest(match.path)))) {
     result.matches.set(id, match);
     result.candidates.push({ id, rule: match.rule.id, title: match.rule.title, severity: match.rule.severity, file: match.path, line: match.line });
   }
   const order = { critical: 0, high: 1, medium: 2, low: 3 };
   result.candidates.sort((a, b) => order[a.severity] - order[b.severity] || a.file.localeCompare(b.file) || a.line - b.line);
-  if (result.candidates.length > MAX_CANDIDATES) {
+  if (!first && result.candidates.length > MAX_CANDIDATES) {
     result.candidates.length = MAX_CANDIDATES;
     result.incomplete ??= `more than ${MAX_CANDIDATES} candidates; scan one folder at a time with path`;
   }

@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
-import { basename, join } from "node:path";
-import { UserError } from "./project.ts";
+import { basename, dirname, isAbsolute, join } from "node:path";
+import { findOnPath, findProgram, UserError } from "./project.ts";
 
 export interface TestOutcome {
   name: string;
@@ -20,6 +20,25 @@ export interface Runner {
   label: string;
   /** Runs the file, or only the named tests in it. */
   run(copy: string, test: string, names: string[] | null, scratch: string, timeoutMs: number, signal?: AbortSignal): Promise<TestRun>;
+}
+
+/** A command that every test run is put behind. Set once at the start, by the user and never by the project or the model. */
+let sandbox: string[] = [];
+export const sandboxed = () => sandbox.length > 0;
+
+export function useSandbox(root: string, command: string): void {
+  let parts: unknown = command.trim().split(/\s+/);
+  if (command.trim().startsWith("[")) {
+    try {
+      parts = JSON.parse(command);
+    } catch {
+      parts = null;
+    }
+  }
+  if (!Array.isArray(parts) || !parts.every((part): part is string => typeof part === "string") || !parts[0]) throw new UserError('--sandbox takes a command, or a JSON list such as ["bwrap", "--ro-bind", "/", "/"].');
+  const exe = isAbsolute(parts[0]) ? parts[0] : (findProgram(root, parts[0]) ?? findOnPath(root, parts[0]));
+  if (!exe) throw new UserError(`${parts[0]} was not found on PATH. No test will run without it.`);
+  sandbox = [exe, ...parts.slice(1)];
 }
 
 const TAIL = 4000;
@@ -50,7 +69,9 @@ function killTree(pid: number): void {
 /** Runs a program to its end or its time limit. `output` keeps the first 16 MB for runners that report on stdout. */
 export function execute(exe: string, args: string[], cwd: string, scratch: string, timeoutMs: number, signal?: AbortSignal, extra: Record<string, string | undefined> = {}): Promise<{ timed_out: boolean; tail: string; output: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(exe, args, { cwd, env: cleanEnv(scratch, extra), stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32" });
+    // scratch lies in the temporary folder, beside the copies.
+    const [program, ...rest] = [...sandbox.map((part) => part.replaceAll("{temp}", dirname(scratch))), exe, ...args];
+    const child = spawn(program!, rest, { cwd, env: cleanEnv(scratch, extra), stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32" });
     let tail = "";
     const chunks: Buffer[] = [];
     let size = 0;
@@ -74,7 +95,7 @@ export function execute(exe: string, args: string[], cwd: string, scratch: strin
     };
     child.on("error", (error) => {
       finish();
-      reject(new UserError(`Could not start ${basename(exe)}: ${error.message}`));
+      reject(new UserError(`Could not start ${basename(program!)}: ${error.message}`));
     });
     const done = () => resolve({ timed_out: timedOut, tail, output: Buffer.concat(chunks).toString("utf8") });
     child.on("close", done);

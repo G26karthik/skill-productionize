@@ -2,6 +2,7 @@
 # Commits the skill-only edition to the local branch claude-directory, which the Claude plugin directory follows.
 # The directory takes local MCP servers only from Verified organizations, so this edition has none.
 # It also refuses commands, options, variables and names of agent or settings files in any text, by matching words.
+# For an update of a live plugin it is stricter: code blocks, placeholders in angle brackets and anything like a web address count too.
 # After a release: directory/build.sh && git push origin claude-directory
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -33,7 +34,7 @@ manifest=$(git show HEAD:.claude-plugin/plugin.json | node -e '
 add "$manifest" .claude-plugin/plugin.json
 
 tree=$(git write-tree)
-flagged='[$][A-Za-z_{]+|--?[a-z][a-z-]+|&#?[a-z0-9]+;|(npm|npx|pnpm|yarn|pip|pipx|uv|uvx|brew|apt|cargo|curl|wget|bash|sudo|git|docker|kubectl)|(install|download)[a-z]*|credentials?|hooks?|(sub-?)?agents?|(claude|agents)[.]md|[.](env|mcp|npmrc)[a-z.]*|(productionize MCP|scan_repo|prove_fix)'
+flagged='[$][A-Za-z_{]+|--?[a-z][a-z-]+|&#?[a-z0-9]+;|(npm|npx|pnpm|yarn|pip|pipx|uv|uvx|brew|apt|cargo|curl|wget|bash|sudo|git|docker|kubectl)|(install|download)[a-z]*|credentials?|hooks?|(sub-?)?agents?|(claude|agents)[.]md|[.](env|mcp|npmrc)[a-z.]*|(productionize MCP|scan_repo|prove_fix)|```|<[a-z][^>]*>|[a-z]+:[a-z]+'
 if git grep -nIiwE "$flagged" "$tree" -- . ':!LICENSE'; then echo "The directory refuses text like this. Reword it first." >&2; exit 1; fi
 parent=$(git rev-parse -q --verify "$branch" || git rev-parse -q --verify refs/remotes/origin/claude-directory || true)
 if [ -n "$parent" ] && [ "$(git rev-parse "$parent^{tree}")" = "$tree" ]; then echo "No change."; exit 0; fi

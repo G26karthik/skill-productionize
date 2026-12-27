@@ -1,0 +1,51 @@
+name: Productionize gate
+description: Checks what a pull request changes for production defects, and that each fix comes with a test that fails without it.
+branding:
+  icon: shield
+  color: green
+inputs:
+  base:
+    description: Commit or branch to compare with. Default is the target of the pull request, else the commit before the push, else the default branch.
+    default: ""
+  rerun-proofs:
+    description: Run the proofs of this change again. This runs code from the pull request, so leave it off where that code can reach secrets.
+    default: "false"
+  sandbox:
+    description: Command to run those tests in, for example bwrap with its options. {temp} is the folder with the copies.
+    default: ""
+  sarif:
+    description: Also write the findings to this SARIF file, for github/codeql-action/upload-sarif.
+    default: ""
+  working-directory:
+    description: Folder of the project.
+    default: .
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        BEFORE: ${{ github.event.before }}
+        DEFAULT_BRANCH: origin/${{ github.event.repository.default_branch }}
+        RERUN: ${{ inputs.rerun-proofs }}
+        SANDBOX: ${{ inputs.sandbox }}
+        SARIF: ${{ inputs.sarif }}
+        SERVER: ${{ github.action_path }}/mcp/dist/productionize.mjs
+      run: |
+        node -e 'const [a, b] = process.versions.node.split(".").map(Number); if (a < 22 || (a === 22 && b < 18)) { console.log("::error::Productionize needs Node 22.18 or newer. Add actions/setup-node before it."); process.exit(1); }'
+        if [ -z "$BASE" ]; then
+          # A new branch, a forced push, a schedule and a merge queue have no usable commit before them.
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then BASE=$BEFORE
+          elif [ "$(git rev-parse --is-shallow-repository)" = true ]; then echo "::error::Productionize needs the full history. Set fetch-depth: 0 for actions/checkout."; exit 3
+          else BASE=$DEFAULT_BRANCH; fi
+        fi
+        args=(gate --root . --github --base "$BASE")
+        if [ "$RERUN" = true ]; then args+=(--rerun-proofs --allow-run); fi
+        if [ -n "$SANDBOX" ]; then args+=(--sandbox "$SANDBOX"); fi
+        if [ -n "$SARIF" ]; then args+=(--sarif "$SARIF"); fi
+        code=0
+        node "$SERVER" "${args[@]}" || code=$?
+        # 2 means there are remarks but nothing that blocks. They are shown on the pull request.
+        if [ "$code" -eq 2 ]; then exit 0; fi
+        exit "$code"
