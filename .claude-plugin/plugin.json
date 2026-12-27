@@ -1,6 +1,6 @@
 {
   "name": "productionize",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Makes existing code safe to run for real users: finds production defects, fixes them with small tested changes, and reports what still needs a human.",
   "author": {
     "name": "G. Karthik Koundinya"

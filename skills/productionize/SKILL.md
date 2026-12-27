@@ -3,7 +3,7 @@ name: productionize
 description: Makes existing code safe to run for real users, from a small CLI to a service at very large scale. Finds defects that cause outages, data loss, breaches or silent errors, fixes the ones that are safe to fix, proves each fix by running it, and reports what still needs a human. Use when asked to productionize, harden or launch-check a codebase, or for a production readiness review. Not for new features or restyling.
 license: MIT
 metadata:
-  version: "3.0.0"
+  version: "3.1.0"
 ---
 
 # productionize
@@ -92,7 +92,7 @@ Then read only the reference that matches what you found:
 | Stated growth or large numbers, or tables shared by many customers | `references/scale.md` |
 | Several customers' or people's personal data, company buyers, several teams | `references/enterprise.md` |
 | An LLM SDK, a model that picks tools in a loop, or an MCP server | `references/llm-apps.md` |
-| TypeScript, Python, Go, Rust, Java or Kotlin you are about to edit | that section of `references/languages.md` |
+| Code in any language that you are about to edit | the first section of `references/languages.md`, and the one for that language |
 
 ## 3. Fix
 
@@ -126,6 +126,8 @@ Rerun the tests after each group of related fixes.
   triggering input or event and asserts on the behaviour, including the error path. To try a test
   against the old code, copy the old version to a temporary folder. At T0 and T1, one test per
   real defect is enough.
+- Take a larger fix apart: put one part back at a time and run its tests. A part that no test misses is
+  untested. Test it if it matters, and remove it if it serves no finding.
 - Rehearse the deploy you describe. Take the old schema with data in it, run your migration twice,
   start the new code, and check that the old code still works with the new schema.
 - Run the full tests, linter and type checker again and compare with the first run.
