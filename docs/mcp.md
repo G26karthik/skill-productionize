@@ -83,7 +83,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - uses: G26karthik/skill-productionize@v3.2.0
+      - uses: G26karthik/skill-productionize@v3.2.1
         # with:
         #   rerun-proofs: true
 ```
@@ -139,13 +139,22 @@ is missing or fails, no test runs. On Linux with [bubblewrap](https://github.com
 ```
 
 `{temp}` is the folder with the copies. Tools that write a cache need that folder too, for example `--bind /home/me/.cache/go-build /home/me/.cache/go-build`. For names with
-spaces, give a JSON list. bubblewrap and `sandbox-exec` on macOS are tested with `node:test`. Other tools and [sandbox-runtime](https://github.com/anthropics/sandbox-runtime) should work and are not tested.
+spaces, give a JSON list. bubblewrap and `sandbox-exec` on macOS are tested with `node:test`.
+
+On Windows, the sandbox of [Codex](https://github.com/openai/codex) works without administrator rights. It blocks the network, and writing outside the temporary folders. Tried by hand on
+Windows 11 with Codex 0.180, `node:test` and `unittest`, not in CI. Give the program itself, not npm's start script:
+
+```bash
+--sandbox '["C:/Users/me/AppData/Roaming/npm/node_modules/@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe", "sandbox", "-c", "windows.sandbox=\"mxc\"", "-P", ":workspace", "--"]'
+```
+
+Other tools and [sandbox-runtime](https://github.com/anthropics/sandbox-runtime) should work and are not tested.
 
 ## Releasing a new version
 
 1. Set the version in `mcp/package.json`, `mcp/manifest.json`, `plugin.json`, `.claude-plugin/plugin.json` and `SKILL.md`.
 2. Run `npm test` in `mcp/` and commit, including `mcp/dist`.
-3. Set the action's version in this file, and push a tag such as `v3.2.0`. The release workflow tests again, creates the GitHub release with `productionize.mcpb`, and
+3. Set the action's version in this file, and push a tag such as `v3.2.1`. The release workflow tests again, creates the GitHub release with `productionize.mcpb`, and
    publishes to the [MCP Registry](https://modelcontextprotocol.io/registry/quickstart.md). It logs in with GitHub's short-lived identity, so there is
    no token to store.
 4. Run `directory/build.sh && git push origin claude-directory`. This refreshes the skill-only edition that the Claude plugin directory follows.
