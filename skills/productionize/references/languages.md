@@ -78,7 +78,7 @@ official docs and the project's code, not from habit in another language:
 ## PHP
 
 - `==` and `in_array` compare numeric strings as numbers. Use `===`, the strict flag, and `hash_equals` for secrets.
-- cURL has no total time limit by default, and an HTTP 500 is not an error to it. Laravel's `Http` does not throw on one either.
+- The `curl_exec` function has no total time limit by default, and an HTTP 500 is not an error to it. Laravel's `Http` does not throw on one either.
 - Never `unserialize` outside data, even with a list of allowed classes.
 - A Laravel worker's time limit must be shorter than `retry_after`, or a job runs twice.
 - Mass updates and deletes in Eloquent fire no model events.
@@ -95,7 +95,7 @@ official docs and the project's code, not from habit in another language:
 
 - Resume a continuation exactly once. Never means a hang, twice is undefined.
 - Actor state can change across every `await`. Check it again afterwards.
-- `URLSession` allows a whole download 7 days by default. Set `timeoutIntervalForResource`.
+- `URLSession` allows a whole transfer 7 days by default. Set `timeoutIntervalForResource`.
 
 ## Dart
 
