@@ -96,17 +96,16 @@ export const lineAt = (text: string, index: number) => text.slice(0, index).spli
 
 /** The text between an opening bracket and its partner, or null when it does not close nearby. */
 export function between(bare: string, open: number): string | null {
-  const brackets = /[()[\]{}]/g;
-  brackets.lastIndex = open;
-  let expected = "";
-  for (let found = brackets.exec(bare); found && found.index < open + 6000; found = brackets.exec(bare)) {
-    const char = found[0];
-    if (char === "(") expected += ")";
-    else if (char === "[") expected += "]";
-    else if (char === "{") expected += "}";
-    else if (expected.endsWith(char)) {
-      expected = expected.slice(0, -1);
-      if (expected === "") return bare.slice(open + 1, found.index);
+  // Character codes, because this runs for every call in a file and a call that never closes costs the most.
+  const expected: number[] = [];
+  const end = Math.min(bare.length, open + 6000);
+  for (let at = open; at < end; at++) {
+    const code = bare.charCodeAt(at);
+    if (code === 40) expected.push(41); // ( and )
+    else if (code === 91 || code === 123) expected.push(code + 2); // [ ] and { }
+    else if (code === expected[expected.length - 1]) {
+      expected.pop();
+      if (expected.length === 0) return bare.slice(open + 1, at);
     }
   }
   return null;

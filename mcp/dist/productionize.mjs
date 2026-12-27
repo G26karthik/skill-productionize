@@ -36942,17 +36942,15 @@ function mask(text2, language) {
 }
 var lineAt = (text2, index) => text2.slice(0, index).split("\n").length;
 function between(bare, open2) {
-  const brackets = /[()[\]{}]/g;
-  brackets.lastIndex = open2;
-  let expected = "";
-  for (let found = brackets.exec(bare); found && found.index < open2 + 6e3; found = brackets.exec(bare)) {
-    const char = found[0];
-    if (char === "(") expected += ")";
-    else if (char === "[") expected += "]";
-    else if (char === "{") expected += "}";
-    else if (expected.endsWith(char)) {
-      expected = expected.slice(0, -1);
-      if (expected === "") return bare.slice(open2 + 1, found.index);
+  const expected = [];
+  const end = Math.min(bare.length, open2 + 6e3);
+  for (let at = open2; at < end; at++) {
+    const code = bare.charCodeAt(at);
+    if (code === 40) expected.push(41);
+    else if (code === 91 || code === 123) expected.push(code + 2);
+    else if (code === expected[expected.length - 1]) {
+      expected.pop();
+      if (expected.length === 0) return bare.slice(open2 + 1, at);
     }
   }
   return null;
@@ -37044,7 +37042,7 @@ var RULES = [
         py: /^[ \t]*except\b[^\n]*:[ \t]*(?:\n[ \t]+)?(?:pass|continue|\.\.\.)[ \t]*$/gm,
         rb: /\brescue\s+nil\b|^[ \t]*rescue\b(?:[ \t]+(?:StandardError|Exception))?(?:[ \t]*=>[ \t]*\w+)?[ \t]*\n\s*end\b/gm,
         go: /\bif\s+(?:[^{\n]*;\s*)?err\s*!=\s*nil\s*\{\s*\}/g,
-        rs: /\blet\s+_\s*=\s*[^;\n]{0,300}\.(?:commit|save|execute|publish|write_all)\s*\([^;\n]{0,300};/g
+        rs: /\blet\s+_\s*=\s*[^;\n]{0,160}\.(?:commit|save|execute|publish|write_all)\s*\([^;\n]{0,160};/g
       };
       const pattern = patterns[file2.language] ?? /\bcatch\s*(?:\([^)]{0,300}\)\s*)?(?:when\s*\([^)]{0,300}\)\s*)?\{\s*\}/g;
       return all(file2.bare, pattern).filter((m) => file2.text.slice(m.index, m.index + m[0].length) === m[0]).map((m) => m.index);

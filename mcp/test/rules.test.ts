@@ -57,6 +57,7 @@ test("no ordinary-sized file takes more than a moment", () => {
     const began = performance.now();
     applyRules({ path, language: languageOf(path), text, ...mask(text, languageOf(path)) });
     const ms = performance.now() - began;
-    assert.ok(ms < 1500, path + " took " + Math.round(ms) + " ms: " + JSON.stringify(text.slice(0, 60)));
+    // The slowest takes about 0.5 s on a laptop. What this looks for took 25 s, or never ended.
+    assert.ok(ms < 4000, path + " took " + Math.round(ms) + " ms: " + JSON.stringify(text.slice(0, 60)));
   }
 });

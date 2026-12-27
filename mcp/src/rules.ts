@@ -124,7 +124,7 @@ export const RULES: Rule[] = [
         py: /^[ \t]*except\b[^\n]*:[ \t]*(?:\n[ \t]+)?(?:pass|continue|\.\.\.)[ \t]*$/gm,
         rb: /\brescue\s+nil\b|^[ \t]*rescue\b(?:[ \t]+(?:StandardError|Exception))?(?:[ \t]*=>[ \t]*\w+)?[ \t]*\n\s*end\b/gm,
         go: /\bif\s+(?:[^{\n]*;\s*)?err\s*!=\s*nil\s*\{\s*\}/g,
-        rs: /\blet\s+_\s*=\s*[^;\n]{0,300}\.(?:commit|save|execute|publish|write_all)\s*\([^;\n]{0,300};/g,
+        rs: /\blet\s+_\s*=\s*[^;\n]{0,160}\.(?:commit|save|execute|publish|write_all)\s*\([^;\n]{0,160};/g,
       };
       const pattern = patterns[file.language] ?? /\bcatch\s*(?:\([^)]{0,300}\)\s*)?(?:when\s*\([^)]{0,300}\)\s*)?\{\s*\}/g;
       // A comment inside is taken as a reason.
