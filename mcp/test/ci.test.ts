@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -275,19 +276,22 @@ test("the gate can be written as SARIF for code scanning", (t) => {
   assert.ok(result.partialFingerprints["productionize/v1"] && runs[0].tool.driver.rules[0].help.text);
 });
 
+// Codex brings a Windows sandbox that needs no administrator. Its start script cannot be used, only the program itself.
+const CODEX = join(process.env.APPDATA ?? "", "npm/node_modules/@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe");
 const SANDBOXES: Partial<Record<NodeJS.Platform, string>> = {
+  win32: JSON.stringify([CODEX, "sandbox", "-c", 'windows.sandbox="mxc"', "-P", ":workspace", "--"]),
   linux: "bwrap --ro-bind / / --dev /dev --proc /proc --bind {temp} {temp} --unshare-net --die-with-parent",
   darwin: JSON.stringify(["sandbox-exec", "-p", '(version 1)(allow default)(deny network*)(deny file-write* (subpath "/Users"))']),
 };
 const wall = SANDBOXES[process.platform];
-const usable = wall !== undefined && (process.platform === "darwin" || spawnSync("bwrap", ["--ro-bind", "/", "/", "--unshare-net", "true"]).status === 0);
+const usable = wall !== undefined && (process.platform === "darwin" || (process.platform === "win32" && existsSync(CODEX)) || spawnSync("bwrap", ["--ro-bind", "/", "/", "--unshare-net", "true"]).status === 0);
 if (!usable && process.env.REQUIRE_LANGUAGES) throw new Error("bwrap does not work here.");
 test("in a sandbox, a proof works, and a test reaches neither the network nor the project", { skip: !usable && "no sandbox here" }, async (t) => {
   const root = project(t, { "cart.mjs": BUG });
   const { begin, ledger } = tools(root);
   begin();
   ledger.save(finding());
-  const target = join(process.env.HOME!, "productionize-escape-" + process.pid);
+  const target = join(homedir(), "productionize-escape-" + process.pid);
   t.after(() => rmSync(target, { force: true }));
   put(root, {
     "cart.mjs": FIX,

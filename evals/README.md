@@ -31,6 +31,7 @@ Claude Code 2.1.357, no user settings or plugins. Every run is listed: checks pa
 | v3 skill | 31 (471), 30 (492) | 30 (434), 30 (388), 30 (418) |
 | v3 skill + server | 30 (491), 31 (416) | 30 (382), 27 (300), 30 (312) |
 | v3.1 skill + server, 2026-12-27 | 31 (511) | not run |
+| v3.2 skill + server, 2026-12-27 | 31 (426) | not run |
 
 **invoices-saas** (30 checks), Sonnet 5.6. A first draft of v3 met it unseen. Its lessons then went into the skill, so the last row is not a blind test.
 
@@ -52,7 +53,7 @@ Claude Code 2.1.357, no user settings or plugins. Every run is listed: checks pa
 | v2 | 34 (212), 32 (184), 33 (175) | 5 (27), 5 (41), 5 (21) |
 | v3 + server | 33 (225) | 5 (43) |
 
-**Fixes proven by the server** per v3 run: 26, 26, 27, 25 and 27 on file-sharing (26 in the v3.1 run, which took 11.4 minutes and $1.13), 18 and 19 on invoices-saas, 24 on orders-service, 10 on csvsum-cli.
+**Fixes proven by the server** per v3 run: 26, 26, 27, 25 and 27 on file-sharing (26 in the v3.1 run, which took 11.4 minutes and $1.13; 30 in the v3.2 run, 19.8 minutes and $1.27, with tests that start real processes), 18 and 19 on invoices-saas, 24 on orders-service, 10 on csvsum-cli.
 
 ## Reading them honestly
 

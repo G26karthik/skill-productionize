@@ -50,6 +50,8 @@ function cleanEnv(scratch: string, extra: Record<string, string | undefined>): R
     HOME: scratch, USERPROFILE: scratch, TEMP: scratch, TMP: scratch, TMPDIR: scratch, CI: "1", NODE_ENV: "test", NO_COLOR: "1", PYTHONUTF8: "1", PYTHONDONTWRITEBYTECODE: "1",
   };
   for (const name of ["PATH", "SystemRoot", "SystemDrive", "ComSpec", "PATHEXT", "LANG", "NUMBER_OF_PROCESSORS"]) if (process.env[name]) env[name] = process.env[name];
+  // Windows sandboxes keep their containers there. The path is no secret, and the sandbox refuses to start without it.
+  if (sandboxed() && process.env.LOCALAPPDATA) env.LOCALAPPDATA = process.env.LOCALAPPDATA;
   for (const [name, value] of Object.entries(extra)) if (value) env[name] = value;
   return env;
 }
