@@ -18,6 +18,10 @@ test("masking keeps every offset and line break", () => {
     ["a.py", '"""doc # not"""\nx = "a # b"  # real\ny = f"{z}"\n'],
     ["a.js", "const r = /[\"'/]/g; // c\nconst s = `a ${b} // no`; /* m\n */ const u = 'http://x';"],
     ["a.sql", "SELECT 'it''s' -- c\n FROM t"],
+    ["a.rs", "fn f<'a>(x: &'a str) { let q = '\"'; let n = '\\n'; let r = r#\"a \" // no\"#; } // c\n"],
+    ["a.rb", "x = \"#{a} # b\" # c\ny = 'z'\n"],
+    ["a.php", "<?php\n#[Attr]\n$x = \"a $b // no\"; # c\n"],
+    ["a.cs", "var x = $\"{a} // no\"; // c\n"],
   ] as const) {
     const { code, bare } = mask(text, languageOf(path));
     assert.equal(code.length, text.length);

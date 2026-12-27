@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Git } from "./git.ts";
-import { type Finding, hashOf, isFresh, type Ledger } from "./ledger.ts";
+import { type Finding, hashOf, isFresh, type Ledger, untestedLines } from "./ledger.ts";
 import { isSource, isTest } from "./project.ts";
 import { languageOf, ruleById } from "./rules.ts";
 import { listFiles, scan } from "./scan.ts";
@@ -28,11 +28,13 @@ export interface Gate {
   unexplained_changes: string[];
   /** Deleted tests, dropped assertions and new suppressions. */
   weakened_checks: string[];
+  /** Changed lines that no proof needs. Told, but not held against the gate. */
+  untested_lines: string[];
 }
 
 const SUPPRESSION =
-  /#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo)\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
-const ASSERTION = /\bassert\w*\b|\bexpect\s*\(|\brequire\.\w+\(/g;
+  /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo)\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
+const ASSERTION = /\b[aA]ssert\w*\b|\bt\.(?:Error|Fatal)f?\(|\.Should\(|\bmust_\w+|\bexpect\s*\(|\brequire\.\w+\(/g;
 
 function judge(finding: Finding, live: Set<string>, root: string): [State, string] {
   const { proof, status } = finding;
@@ -116,7 +118,7 @@ export function checkGate(root: string, git: Git | null, ledger: Ledger): Gate {
   if (findings.length === 0) gaps.push("Nothing is recorded. An empty ledger is not evidence of a healthy project.");
   return {
     gate: blockers.length > 0 ? "blocked" : gaps.length > 0 ? "incomplete" : "passed",
-    counts, blockers, gaps, findings, unexplained_changes: unexplained.sort(), weakened_checks: weakened,
+    counts, blockers, gaps, findings, unexplained_changes: unexplained.sort(), weakened_checks: weakened, untested_lines: untestedLines(root, recorded),
   };
 }
 
@@ -124,5 +126,6 @@ export function checkGate(root: string, git: Git | null, ledger: Ledger): Gate {
 export function evidenceTable(gate: Gate): string {
   const cell = (text: string) => text.replace(/\s+/g, " ").replaceAll("|", "\\|");
   const rows = gate.findings.map((f) => `| ${f.id} | ${f.severity} | ${cell(f.files.join(", "))} | ${f.state.replaceAll("_", " ")} | ${cell(f.note)} |`);
-  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows].join("\n");
+  const untested = gate.untested_lines.length > 0 ? ["", `Changed lines that no proof needs: ${gate.untested_lines.slice(0, 20).join(", ")}${gate.untested_lines.length > 20 ? ` and ${gate.untested_lines.length - 20} more` : ""}.`] : [];
+  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows, ...untested].join("\n");
 }

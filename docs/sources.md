@@ -46,6 +46,14 @@ The user bands in `scale.md` are our reading of these, not a figure from any of 
 - [Agents Rule of Two](https://ai.meta.com/blog/practical-ai-agent-security/) (Meta), [adaptive attacks on injection defences](https://arxiv.org/abs/2510.09023) (a), [63 budget overruns](https://arxiv.org/abs/2606.04056) (a).
 - [Evals for agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) (Anthropic), [five guides to production agents](https://cloud.google.com/blog/topics/developers-practitioners/five-guides-to-building-and-scaling-production-ready-ai-agents) (Google Cloud).
 
+## Proofs in many languages
+
+- Weak tests hide wrong fixes: [77% of SWE-bench Verified tasks have a surviving mutant](https://arxiv.org/abs/2604.01518) (a), and in a fifth of those the tests never ran the changed path. [UTBoost](https://arxiv.org/abs/2506.09289) (a) found the same with added tests. Taking a fix apart piece by piece is our answer; no paper was found that tests this exact check.
+- Agents do game tests when they can: [ImpossibleBench](https://arxiv.org/abs/2510.20270) (a).
+- Mutating only changed lines is what works at scale: [Google](https://arxiv.org/abs/2102.11378) (a).
+- What each tool reports: [Surefire](https://github.com/apache/maven-surefire/blob/master/surefire-providers/surefire-junit-platform/src/main/java/org/apache/maven/surefire/junitplatform/RunListenerAdapter.java), [Gradle](https://github.com/gradle/gradle/blob/master/platforms/software/testing-base/src/main/java/org/gradle/api/internal/tasks/testing/junit/result/JUnitXmlResultWriter.java), [test2json](https://pkg.go.dev/cmd/test2json), [PHPUnit](https://github.com/sebastianbergmann/phpunit/blob/main/src/Logging/JUnit/JunitXmlLogger.php), [libtest](https://doc.rust-lang.org/nightly/rustc/tests/index.html). All but PHPUnit, RSpec and .NET were first tried by hand; those three run in CI.
+- Language notes: the official docs of [.NET](https://learn.microsoft.com/en-us/ef/core/miscellaneous/connection-resiliency), [Rails](https://api.rubyonrails.org/classes/ActiveRecord/Transactions/ClassMethods.html), [PHP](https://www.php.net/manual/en/language.operators.comparison.php), [Laravel](https://laravel.com/docs/12.x/queues), [cppreference](https://en.cppreference.com/w/c/io/fprintf), [Swift](https://developer.apple.com/documentation/swift/checkedcontinuation), [Dart](https://dart.dev/guides/language/numbers), [Elixir](https://elixir.hexdocs.pm/Task.html), [PostgreSQL](https://www.postgresql.org/docs/current/sql-altertable.html) and the [Bash FAQ](https://mywiki.wooledge.org/BashFAQ/105).
+
 ## The MCP server
 
 - [Specification changes, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/changelog.md), the [local server security guide](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security.md) and the [registry](https://modelcontextprotocol.io/registry/quickstart.md).

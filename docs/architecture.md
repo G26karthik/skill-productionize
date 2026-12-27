@@ -57,6 +57,33 @@ The core knows nothing about MCP. The command line runs the same functions in CI
 
 A proof stores hashes of the test and the fixed files. Any later edit to them makes it stale.
 
+4. Then the fix is taken apart. Each changed piece is put back alone, and the proven tests run once more. A piece that
+   no test misses is reported by file and line: nobody has tested it, or it serves no finding. Changed comments and blank
+   lines do not count. This stops after 20 pieces or 90 seconds, and says so. It informs the reader and does not block the gate.
+
+A fix that asks whether it is running inside a test (`NODE_ENV === "test"`, `PYTEST_CURRENT_TEST` and the like) is never
+more than weak evidence.
+
+## Languages
+
+The idea of a proof needs no language: two copies, one test, a result that can be trusted. Only the last part differs. So there
+is one small adapter per test tool, in `adapters.ts`. It uses the tool the project already has, adds nothing to the project,
+and has one hard duty: tell a failed assertion from a crash.
+
+| Tool | How it tells them apart |
+|---|---|
+| pytest, unittest, `node:test`, Minitest | our own reporter sees the exception object |
+| JUnit through Maven, PHPUnit | the report has `failure` for assertions and `error` for the rest |
+| JUnit through Gradle | every exception is a `failure`, so the exception type decides |
+| Jest, Vitest, RSpec | exception class, matcher result or message in the JSON report |
+| `go test` | output marked as an error by the test, and no panic |
+| `cargo test` | every failure is a panic, so the place of the panic must be an assertion in the test file |
+| `dotnet test` | no field for it, so the message must start like an assertion |
+
+When the output leaves a doubt, the answer is "crash", which is weak evidence. The error is then a proof too few, never one too many.
+
+There is no adapter for "any tool that writes a JUnit report". Some tools write every crash as a `failure`, so it would call crashes proof.
+
 ## Decisions
 
 **1. Local, over stdio.** The input is your working tree. A hosted server would need your code uploaded,
@@ -75,7 +102,7 @@ evidence. It cannot see a defect that nobody wrote down.
 **4. Few tools, each a step of the work.** Every tool definition costs context in every session. Six
 tools cover the whole job, and most accept a batch. Results come in pages.
 
-**5. Scan rules are few and precise.** Fourteen patterns for defects that common scanners miss, such
+**5. Scan rules are few and precise.** Fourteen patterns, most of them for nine languages, for defects that common scanners miss, such
 as a remote call with no timeout, or stock read in one statement and written in the next. Secrets,
 dependencies and workflow security belong to gitleaks, osv-scanner, Semgrep and zizmor. Each rule carries
 examples that must and must not match, and the tests run them. A result is a place to read, not a verdict.
@@ -108,7 +135,12 @@ counts as proof. Processes that detach themselves on Windows may outlive a test.
 
 ## Known limits
 
-- Proofs work for pytest, unittest and `node:test`. Other runners are recorded as unproven.
+- Proofs work for the tools in the table above. Other runners are recorded as unproven.
+- Compiled languages cost more: every copy is built, so a Gradle proof takes a minute or more. Rust copies share the build of their dependencies.
+- Packages have to be downloaded already. Go, Rust, Maven and Gradle run offline; `dotnet` may contact its package source.
+- Rust tests inside the fixed file cannot be proven, because the fix cannot be taken out without them. Use `mod tests;` and a `tests.rs`.
+- In a monorepo, a package that is linked into `node_modules` is loaded from the original folder, so its fix shows as not proven.
+- Lines in a new or deleted file are not taken apart.
 - Projects over 20,000 files or 500 MB can be scanned by folder but not proven.
 - Codex and Cursor plugins start servers without saying which project is open, so there the server is added by
   hand (see [mcp.md](mcp.md)).
@@ -116,6 +148,7 @@ counts as proof. Processes that detach themselves on Windows may outlive a test.
 
 ## Changing it
 
+- A new adapter needs a case in `test/languages.test.ts`, which runs the real tool on a project with an assertion, a crash, a skip and an untested change.
 - A new rule needs bad and good examples in `rules.ts`. If a rule starts to match different code, raise
   `RULES_VERSION`.
 - A new field in a finding must be optional, or raise `schema` and handle the old one.

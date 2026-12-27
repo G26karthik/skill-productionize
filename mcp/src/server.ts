@@ -196,13 +196,16 @@ export function serverFactory(options: Options): () => McpServer {
       {
         title: "Prove fixes with a test",
         description:
-          "Runs one test file on two temporary copies of the project that differ only in the fixed files. Proven means the named test fails on an assertion without the fix and passes with it, twice. Runs project code, so the user must approve it. Supports pytest, unittest and node:test. Call it once per test file, with all its claims, after your last edit: a later change to the test or the fixed files makes a proof stale.",
+          "Runs one test file on two temporary copies of the project that differ only in the fixed files. Proven means the named test fails on an assertion without the fix and passes with it, twice. Runs project code, so the user must approve it. Also takes the fix apart and reports changed lines that no proven test needs. Runs pytest, unittest, node:test, Jest, Vitest, go test, cargo test, JUnit (Maven, Gradle), dotnet test, PHPUnit, RSpec and Minitest. Call it once per test file, with all its claims, after your last edit: a later change to the test or the fixed files makes a proof stale.",
         inputSchema: z.object({
           test_file: z.string().max(500).describe("Test file, relative to the project"),
           claims: z.array(z.object({ finding_id: z.string().regex(FINDING_ID), test_name: z.string().min(1).max(300).describe("Name of the test that shows this fix") })).min(1).max(40),
           timeout_seconds: z.number().int().min(5).max(600).default(120).describe("Limit for the first run of the whole file. Later runs get a limit based on how long that took"),
         }),
-        outputSchema: z.object({ results: z.array(z.object({ finding_id: z.string(), test_name: z.string(), result: z.string(), detail: z.string() })) }),
+        outputSchema: z.object({
+          results: z.array(z.object({ finding_id: z.string(), test_name: z.string(), result: z.string(), detail: z.string() })),
+          parts: z.object({ tried: z.number(), total: z.number(), untested: z.array(z.string()) }).nullable(),
+        }),
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
       },
       ({ test_file, claims, timeout_seconds }, ctx): Promise<CallToolResult | InputRequiredResult> =>
@@ -230,7 +233,7 @@ export function serverFactory(options: Options): () => McpServer {
             approved.add(runner.exe);
           }
           const token = ctx.mcpReq._meta?.progressToken;
-          const results = await inTurn(() =>
+          const { results, parts } = await inTurn(() =>
             proveFixes({
               root, git, ledger, runner, testFile: test_file, claims, timeoutMs: timeout_seconds * 1000, signal: ctx.mcpReq.signal,
               onProgress: (progress, total, message) => {
@@ -238,7 +241,10 @@ export function serverFactory(options: Options): () => McpServer {
               },
             }),
           );
-          return { content: text(results.map((r) => `${r.finding_id}: ${r.result.toUpperCase()}. ${r.detail}`).join("\n")), structuredContent: { results } };
+          const lines = results.map((r) => `${r.finding_id}: ${r.result.toUpperCase()}. ${r.detail}`);
+          if (parts && parts.untested.length > 0) lines.push(`These changed lines can go and every proven test still passes: ${parts.untested.join(", ")}. Test the ones that matter, and remove the ones that serve no finding.`);
+          if (parts && parts.tried < parts.total) lines.push(`Took out ${parts.tried} of ${parts.total} changed parts, then stopped for time.`);
+          return { content: text(lines.join("\n")), structuredContent: { results, parts } };
         }),
     );
 
@@ -251,7 +257,7 @@ export function serverFactory(options: Options): () => McpServer {
         inputSchema: z.object({}),
         outputSchema: z.object({
           gate: z.enum(["passed", "blocked", "incomplete"]), counts: z.partialRecord(z.enum(STATES), z.number()), blockers: z.array(z.string()), gaps: z.array(z.string()),
-          unexplained_changes: z.array(z.string()), weakened_checks: z.array(z.string()), evidence_markdown: z.string(),
+          unexplained_changes: z.array(z.string()), weakened_checks: z.array(z.string()), untested_lines: z.array(z.string()), evidence_markdown: z.string(),
         }),
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
@@ -271,7 +277,7 @@ export function serverFactory(options: Options): () => McpServer {
             ].join("\n")),
             structuredContent: {
               gate: gate.gate, counts: gate.counts, blockers: short(gate.blockers), gaps: gate.gaps, unexplained_changes: short(gate.unexplained_changes),
-              weakened_checks: short(gate.weakened_checks), evidence_markdown: evidence,
+              weakened_checks: short(gate.weakened_checks), untested_lines: short(gate.untested_lines), evidence_markdown: evidence,
             },
           };
         })),

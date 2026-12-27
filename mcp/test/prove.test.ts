@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+import { checkGate, evidenceTable } from "../src/gate.ts";
+import { findProgram } from "../src/project.ts";
 import { finding, git, project, put, tools } from "./helpers.ts";
 
 // A private temp folder, because other test files run at the same time.
@@ -185,4 +187,38 @@ test("a checkout with Windows line endings is not a change", (t) => {
   writeFileSync(join(root, "cart.mjs"), BUG.replaceAll("\n", "\r\n"));
   assert.deepEqual(tools(root).begin().dirty, {});
   git(root, "status");
+});
+
+test("changed lines that no test needs are named, until some proof needs them", async (t) => {
+  const root = project(t, { "cart.mjs": "export const total = (items) => items[0];\n\n// old note\n\nexport const tax = () => 0;\n\nexport const label = () => 'a';\n" });
+  const { begin, ledger, repo, proveAll } = tools(root);
+  begin();
+  ledger.save(finding());
+  ledger.save(finding({ id: "tax-is-zero" }));
+  put(root, {
+    "cart.mjs": FIX + "\n// new note\n\nexport const tax = (n) => n / 10;\n\nexport const label = () => 'b';\n",
+    "cart.test.mjs": jsTest("() => assert.equal(total([1, 2]), 3)"),
+    "tax.test.mjs": 'import assert from "node:assert";\nimport { test } from "node:test";\nimport { tax } from "./cart.mjs";\ntest("taxes", () => assert.equal(tax(10), 1));\n',
+  });
+  const first = await proveAll("cart.test.mjs", "adds all items");
+  assert.deepEqual(first.parts, { tried: 3, total: 3, untested: ["cart.mjs:5", "cart.mjs:7"] }, "the changed comment does not count");
+  const second = await proveAll("tax.test.mjs", [{ finding_id: "tax-is-zero", test_name: "taxes" }]);
+  assert.deepEqual(second.parts?.untested, ["cart.mjs:7"]);
+  assert.deepEqual(checkGate(root, repo, ledger).untested_lines, ["cart.mjs:7"]);
+  assert.match(evidenceTable(checkGate(root, repo, ledger)), /no proof needs: cart\.mjs:7\./);
+});
+
+test("a fix that asks whether it is being tested is only weak evidence", async (t) => {
+  const { result } = await outcome(t, jsTest("() => assert.equal(total([1, 2]), 3)"), "export const total = (items) => (process.env.NODE_ENV === 'test' ? 3 : items[0]);\n");
+  assert.equal(result.result, "weak", result.detail);
+  assert.match(result.detail, /cart\.mjs asks/);
+});
+
+test("a test inside the fixed file is refused with a way out", async (t) => {
+  const root = project(t, { "Cargo.toml": '[package]\nname = "x"\nversion = "0.1.0"\n', "src/lib.rs": "pub fn f() -> i32 { 1 }\n" });
+  const { begin, ledger, prove } = tools(root);
+  begin();
+  ledger.save(finding({ files: ["src/lib.rs"] }));
+  put(root, { "src/lib.rs": "pub fn f() -> i32 { 2 }\n#[cfg(test)]\nmod tests { #[test] fn two() { assert_eq!(super::f(), 2); } }\n" });
+  await assert.rejects(prove("src/lib.rs", "two"), findProgram(root, "cargo") ? /mod tests;/ : /cargo was not found/);
 });
