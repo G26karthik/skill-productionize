@@ -47,7 +47,7 @@ Run the existing tests, linter and type checker now, so that you can tell your f
 
 ## 2. Audit
 
-Write the list of findings before you edit anything. Each one has an ID, `file:line`, the input
+Write the list of findings before you edit anything. Each one has an ID, the file and line, the input
 or event that triggers it, the bad outcome, and the fix. **If you cannot name the trigger and the
 outcome, it is not a finding.** Missing docblocks, short names, inline literals and `print` in a
 CLI are not findings by themselves.
@@ -141,24 +141,12 @@ Rerun the tests after each group of related fixes.
 With three findings or fewer, put the report in your reply. Otherwise write
 `PRODUCTION_CHANGES.md`, one line per item, and keep the reply to the verdict and the human items.
 
-```markdown
-# Production readiness: <target>
-Tier <n>, because <evidence>. Verdict: ready | ready after the human items | not ready
+Give it these parts, in this order, and leave out the empty ones:
 
-## Before you deploy
-New settings, migrations and their order, secrets to rotate, how to roll back.
-
-## Fixed
-| ID | Where | What could happen | Fix | Proof (test or command) |
-
-## Needs a human
-The decision, why it was not made here, and a recommendation.
-
-## Not checked
-What was out of scope, could not be run, or cannot be seen from the code.
-
-## Checks run
-Command, exit code, and result before and after.
-```
-
-Leave out empty sections.
+- **Production readiness**, with the name of the target. Below it, one line: the tier and the evidence for it, and the
+  verdict. The verdict is ready, ready after the human items, or not ready.
+- **Before you deploy.** New settings, migrations and their order, secrets to rotate, how to roll back.
+- **Fixed.** A table: ID, where, what could happen, the fix, and the proof (the test or command).
+- **Needs a human.** The decision, why it was not made here, and a recommendation.
+- **Not checked.** What was out of scope, could not be run, or cannot be seen from the code.
+- **Checks run.** Each command, its exit code, and the result before and after.
