@@ -81,6 +81,7 @@ export function flood(port: number, call: Call, bytes: number, timeoutMs: number
         sent += piece.length;
         if (!socket.write(piece)) return void socket.once("drain", more);
       }
+      setTimeout(finish, 500); // all of it was taken
     };
     socket.on("connect", () => {
       socket.write(head(call, port, bytes + 9));

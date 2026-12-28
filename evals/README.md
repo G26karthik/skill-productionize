@@ -18,52 +18,35 @@ python evals/check_files.py evals/file-sharing --json                       # un
 
 Each run is a real model call on your account. These cost $0.11 to $1.27 at list price.
 
-## Results, 2026-12-24
+## Results
 
-Claude Code 2.1.357, no user settings or plugins. Every run is listed: checks passed, then lines of non-test code added.
+Sonnet 5.6 in Claude Code 2.1.358, no user settings or plugins, 2026-12-28. productionize 4.0 is the MCP server alone, without the skill file. Its two runs used a build from just before the last changes.
 
-**file-sharing** (31 checks). The skill was frozen before it met this project.
-
-| | Sonnet 5.6 | Haiku 5.5 |
+| | Plain Claude | Claude + productionize |
 |---|---|---|
-| No skill | 31 (648), 31 (657) | 30 (830), 30 (704), 30 (713) |
-| v1 | 30 (873), 30 (787) | not run |
-| v3 skill | 31 (471), 30 (492) | 30 (434), 30 (388), 30 (418) |
-| v3 skill + server | 30 (491), 31 (416) | 30 (382), 27 (300), 30 (312) |
-| v3.1 skill + server, 2026-12-27 | 31 (511) | not run |
-| v3.2 skill + server, 2026-12-27 | 31 (426) | not run |
-| v3.3 skill + server, 2026-12-28 | 31 (487) | not run |
+| **invoices-saas** (Node), checks passed of 30 | 27, 27, 28 | 27 |
+| **file-sharing** (Python), checks passed of 31 | 31, 31, 31 | 31 |
+| Fixes with a test that a machine saw fail without the fix | 0, 0 | **16, 26** |
+| Started and tried by a fixed set of checks before "done" | no | **yes, 20 checks** |
+| Lines of code added, tests not counted | 380, 665 | **317, 505** |
+| Minutes | **3.2, 5.3** | 9.8, 15.7 |
+| Dollars | **0.64, 0.87** | 0.94, 1.10 |
 
-**invoices-saas** (30 checks), Sonnet 5.6. A first draft of v3 met it unseen. Its lessons then went into the skill, so the last row is not a blind test.
+Where a cell has two numbers for the last five rows, they are for invoices-saas and file-sharing, from the newest run. Plain Claude writes tests too, but nothing checks that they would fail without the fix.
 
-| | Passed (lines) |
-|---|---|
-| No skill | 28 (419), 27 (386) |
-| v1 | 27 (546), 26 (545) |
-| v2 | 25 (309), 26 (254) |
-| v3 draft, unseen | 26 (295), 27 (270) |
-| v3 draft + server, unseen | 25 (272), 26 (295) |
-| v3 + server | 26 (299), 25 (328) |
-| v3.3 + server, 2026-12-28 | 27 (297) |
+What a rehearsal finds on the untouched projects, without a model:
 
-**The author's own projects**, Sonnet 5.6.
-
-| | orders-service, of 34 | csvsum-cli, of 5 |
+| | Faults found | Time |
 |---|---|---|
-| No skill | 29 (250), 33 (288), 31 (266) | 5 (68), 5 (64), 5 (42) |
-| v1 | 32 (403), 31 (471), 31 (455) | 5 (78), 5 (91), 5 (80) |
-| v2 | 34 (212), 32 (184), 33 (175) | 5 (27), 5 (41), 5 (21) |
-| v3 + server | 33 (225) | 5 (43) |
-
-**Fixes proven by the server** per v3 run: 26, 26, 27, 25 and 27 on file-sharing (26 in the v3.1 run, which took 11.4 minutes and $1.13; 30 in the v3.2 run, 19.8 minutes and $1.27, with tests that start real processes; 29 in the v3.3 run, 18.4 minutes and $1.31), 18 and 19 on invoices-saas (23 in the v3.3 run, 9 minutes and $1.28), 24 on orders-service, 10 on csvsum-cli.
+| invoices-saas | 8 failed checks: data of another customer, 5 charges for 1 payment, declined card counted as paid, crash on broken JSON, no limit on a body, hangs with the gateway, default admin token, next migration fails | about 1 minute |
+| file-sharing | 5 failed checks: migrations fail the second time, answers 500 to wrong input, shows its code in errors, no limit on a body, prints a secret to the log | about 30 seconds |
 
 ## Reading them honestly
 
-- On the author's own project the skill looked better than no skill. On the two independent ones it did not. Trust the independent ones.
-- The steady effect is less code for about the same defects fixed.
-- On invoices-saas every arm fails `api_keys_hashed_at_rest` and `list_is_bounded`. The v3 runs set a 10,000-row ceiling or started storing hashes beside the old keys, and left the rest
-  to a human. The checker wants the final state, so those count as fails.
-- The checkers were corrected where they punished a valid design, for example an app that refuses a retry delay of zero. Every arm was scored again each time.
-- The v3.3 runs used a build from just before the last change. The released build then ran all their 52 proofs again, and all held.
-- Few runs, small projects, and only Claude models through Claude Code.
-- One run is missing: an early build of the server took over an hour on it, and it was never scored. Proof runs were then redesigned, from 24 minutes to about two.
+- **On these projects productionize does not find more than plain Claude.** They are small, and plain Claude already finds nearly everything, so they cannot show a difference in either direction.
+- What it adds here is evidence and less code. It costs more time and money.
+- The checks count known defects. A project can have more than the ones on the list.
+- On invoices-saas every run fails `api_keys_hashed_at_rest` and `list_is_bounded`. The checker wants the final state, and those changes need more than one release.
+- Few runs, only Claude models, only through Claude Code. The author of the tool also wrote the checks of the rehearsal.
+- A test set of real projects with defects that their own maintainers fixed later is the next step. Until it exists, there is no claim about real projects.
+- Results of earlier versions are in the history of this file.

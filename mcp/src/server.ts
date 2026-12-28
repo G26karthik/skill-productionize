@@ -14,7 +14,7 @@ import { estimateLoad, QUANTITIES, type Quantity } from "./load.ts";
 import { openRoot, UserError } from "./project.ts";
 import { sandboxed } from "./process.ts";
 import { proveFixes } from "./prove.ts";
-import { CHECKS, type Recipe, recipeSchema, rehearsalSchema, rehearse } from "./rehearse.ts";
+import { ADD, CHECKS, commandsOf, type Recipe, recipeSchema, rehearsalSchema, rehearse } from "./rehearse.ts";
 import { SEVERITIES } from "./rules.ts";
 import { runnerFor } from "./runner.ts";
 import { listFiles, recordCandidates, scan } from "./scan.ts";
@@ -321,7 +321,7 @@ export function serverFactory(options: Options): () => McpServer {
           const { root, git, ledger } = open();
           if (!git) throw new UserError("rehearse_deploy needs a git repository, to know which files belong to the project.");
           const recipe = given ?? savedRecipe(ledger);
-          const lines = [...(recipe.build ?? []), ...(recipe.migrate ? [recipe.migrate] : []), recipe.start].map((line) => line.join(" "));
+          const lines = commandsOf(recipe).map((line) => line.join(" "));
           const question = consent(ctx, "rehearse " + lines.join("\n"), `Productionize wants to start this project on your machine, from a temporary copy, with test settings: ${lines.join(" ; ")}. It runs with your rights: it can read files and use the network.`, "Allow these commands", "tell the user which commands you would have run");
           if (question) return question;
           const token = ctx.mcpReq._meta?.progressToken;
@@ -335,12 +335,15 @@ export function serverFactory(options: Options): () => McpServer {
             ledger.keep("rehearsal", done);
             return done;
           });
+          const works = result.checks.some((c) => c.check === "requests" && c.result === "pass");
+          const hints = works ? result.checks.flatMap((c) => (c.result === "unknown" && ADD[c.check] ? [`- ${c.check}: ${ADD[c.check]}`] : [])) : [];
           const count = (name: string) => result.checks.filter((c) => c.result === name).length;
           const sorted = [...result.checks].sort((a, b) => ["fail", "accepted", "unknown", "pass"].indexOf(a.result) - ["fail", "accepted", "unknown", "pass"].indexOf(b.result));
           return {
             content: text([
               `${count("pass")} passed, ${count("fail")} failed, ${count("unknown")} unknown. Record each failure as a finding, unless the recipe is wrong. An unknown is not a pass: improve the recipe if you can.`,
               ...sorted.map((c) => `- ${c.result.toUpperCase()} ${c.check}: ${CHECKS[c.check]}. ${c.detail}`),
+              ...(hints.length > 0 ? ["", "To decide more, call again with these in the recipe, where they fit the project:", ...hints] : []),
             ].join("\n")),
             structuredContent: { checks: sorted.map((c) => ({ ...c, question: CHECKS[c.check] })), passed: count("pass"), failed: count("fail"), unknown: count("unknown") },
           };

@@ -109,7 +109,7 @@ const recipe = recipeSchema.parse({
     { name: "read order", method: "GET", path: "/orders/{order}", headers: login, status: 200 },
     { name: "pay order", method: "POST", path: "/orders/{order}/pay", headers: login, status: 200, calls_service: true, only_once: true },
   ],
-  other_user: { key: "other" }, keeps: { request: "read order", contains: "blue lamp" }, next_migration: { file: "migrations/002.txt", content: "x" }, answer_within_seconds: 4, start_within_seconds: 10,
+  other_user: { authorization: "Bearer {other}" }, keeps: { request: "read order", contains: "blue lamp" }, next_migration: { file: "migrations/002.txt", content: "x" }, answer_within_seconds: 4, start_within_seconds: 10,
 });
 async function run(t: TestContext, fault: string, change: Partial<typeof recipe> = {}) {
   const root = project(t, files(fault));
@@ -125,12 +125,31 @@ test("a sound application passes every check that can run here", async (t) => {
   assert.deepEqual(others, ["build", ...(unix ? [] : ["shutdown"]), "upgrade", "rollback"], JSON.stringify(done.checks, null, 1));
 });
 
-for (const fault of FAULTS) {
-  test("the rehearsal sees the fault: " + fault, { skip: fault === "shutdown" && !unix && "no SIGTERM here" }, async (t) => {
+test("the rehearsal sees each fault", { concurrency: 4 }, async (t) => {
+  await Promise.all(FAULTS.map((fault) => t.test(fault, { skip: fault === "shutdown" && !unix && "no SIGTERM here" }, async (t) => {
     const { of } = await run(t, fault);
     assert.equal(of(fault).result, "fail", JSON.stringify(of(fault)));
+  })));
+});
+
+test("a second login that works nowhere proves nothing", async (t) => {
+  const requests = [...recipe.requests, { name: "who am I", method: "GET" as const, path: "/orders/{order}", headers: { authorization: "Bearer {key}" }, status: 200 }];
+  const { of } = await run(t, "none", { other_user: { authorization: "Bearer nobody" }, requests: [...requests.slice(0, 5)] });
+  assert.notEqual(of("isolation").result, "fail");
+});
+
+test("a seed command and an upload that is not JSON work, and .sql migrations need no example", async (t) => {
+  const root = project(t, {
+    "migrations/001_a.sql": "x", "migrate.mjs": 'import { existsSync, readdirSync, writeFileSync } from "node:fs";\nconst f = process.env.DATA + "/m";\nif (existsSync(f) && readdirSync("migrations").length > 1) { console.error("Error: 001_a.sql ran twice"); process.exit(1); }\nwriteFileSync(f, "");\n',
+    "server.mjs": 'import { createServer } from "node:http";\nimport { readFileSync } from "node:fs";\nconst user = readFileSync(process.env.DATA + "/user", "utf8");\ncreateServer(async (q, r) => { let b = ""; try { for await (const c of q) b += c; } catch { return; } r.writeHead(q.url === "/health" ? 200 : q.headers["x-api-key"] !== user ? 401 : b === "raw text" ? 201 : 400).end("{}"); }).listen(process.env.PORT);\n',
   });
-}
+  const { checks } = await rehearse({ root, git: tools(root).repo, recipe: recipeSchema.parse({
+    migrate: ["node", "migrate.mjs"], seed: ["node", "-e", "require('fs').writeFileSync(process.env.DATA + '/user', 'anna')"], start: ["node", "server.mjs"], health: "/health", env: { PORT: "{port}", DATA: "{dir}" }, required: [],
+    requests: [{ name: "upload", method: "POST", path: "/files", headers: { "X-Api-Key": "anna", "content-type": "text/plain" }, raw_body: "raw text", status: 201 }],
+  }) });
+  const result = Object.fromEntries(checks.map((c) => [c.check, c.result]));
+  assert.deepEqual([result.requests, result.access, result.bad_input, result.next_migration], ["pass", "pass", "unknown", "fail"], JSON.stringify(checks, null, 1));
+});
 
 test("nothing passes when the application does not start", async (t) => {
   const { done, of } = await run(t, "none", { start: ["node", "missing.mjs"] });

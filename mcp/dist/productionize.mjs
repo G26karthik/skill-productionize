@@ -37835,6 +37835,7 @@ function flood(port, call, bytes, timeoutMs) {
         sent += piece.length;
         if (!socket.write(piece)) return void socket.once("drain", more);
       }
+      setTimeout(finish, 500);
     };
     socket.on("connect", () => {
       socket.write(head(call, port, bytes + 9));
@@ -38959,6 +38960,7 @@ var callSchema = external_exports.object({
   path: external_exports.string().startsWith("/").max(1e3).describe("May hold {name} of a saved value"),
   headers: external_exports.record(external_exports.string(), external_exports.string().max(2e3)).optional(),
   body: external_exports.unknown().optional().describe("JSON body. Strings may hold {name} of a saved value"),
+  raw_body: external_exports.string().max(1e4).optional().describe("Instead of body, for anything that is not JSON, such as an upload"),
   status: external_exports.number().int().min(100).max(599).describe("The status a correct answer has"),
   save: external_exports.record(external_exports.string().regex(/^\w{1,40}$/), external_exports.string().max(200)).optional().describe('Values for later requests, from the JSON answer: {"id": "data.id"}'),
   only_once: external_exports.boolean().optional().describe("Doing it twice would do harm, such as a payment"),
@@ -38967,6 +38969,7 @@ var callSchema = external_exports.object({
 var recipeSchema = external_exports.object({
   build: external_exports.array(command).max(5).optional().describe('Commands that build it, such as [["npm", "run", "build"]]. Packages have to be installed already'),
   migrate: command.optional().describe("Command that brings an empty database up to date"),
+  seed: command.optional().describe("Command that puts test users or data in the migrated database, when requests cannot create them. It runs in the copy, so python -c or node -e with the project's own modules works"),
   start: command.describe('The program itself, as the container would start it: ["node", "src/server.js"], not npm start'),
   env: external_exports.record(external_exports.string().regex(/^\w{1,100}$/), external_exports.string().max(2e3)).describe("Settings with test values. {port} is the port to listen on, {dir} an empty folder for data, {service} the address of a stand-in for other services. Never a real secret or a real service"),
   required: external_exports.array(external_exports.string().max(100)).max(20).describe("Names in env that production must set. The application should refuse to start without them"),
@@ -38974,7 +38977,7 @@ var recipeSchema = external_exports.object({
   requests: external_exports.array(callSchema).max(30).describe("Normal use, in order, starting from an empty database"),
   service_answer: external_exports.object({ status: external_exports.number().int(), body: external_exports.unknown() }).optional().describe("What the stand-in service answers when all is well"),
   keeps: external_exports.object({ request: external_exports.string().describe("Name of a GET request"), contains: external_exports.string().min(1).max(300) }).optional().describe("Proof that data survives a restart: this request, asked again afterwards, has this text in its answer"),
-  other_user: external_exports.record(external_exports.string(), external_exports.string()).optional().describe(`Saved values of a second user or customer, to try the first one's data with: {"token": "other_token"}. The requests have to create that second user too`),
+  other_user: external_exports.record(external_exports.string(), external_exports.string().max(2e3)).optional().describe(`Login headers of a second user or customer, to try the first one's data with: {"authorization": "Bearer {other_token}"}. seed or the requests have to create that user`),
   next_migration: external_exports.object({ file: external_exports.string().max(300), content: external_exports.string().max(2e3) }).optional().describe("A small example of the next migration, such as one that adds a column. It is put in the copy only, to see whether the next deploy works"),
   answer_within_seconds: external_exports.number().min(1).max(60).default(30).describe("Longest wait a caller accepts when another service hangs: the limit of the load balancer or client, if the project states one"),
   start_within_seconds: external_exports.number().min(1).max(120).default(30),
@@ -39036,16 +39039,40 @@ var toCall = (request, values) => ({
   method: request.method,
   path: String(fill(request.path, values)),
   ...request.headers && { headers: Object.fromEntries(Object.entries(request.headers).map(([name, value]) => [name, String(fill(value, values))])) },
-  ...request.body !== void 0 && { body: JSON.stringify(fill(request.body, values)) }
+  ...request.raw_body !== void 0 ? { body: String(fill(request.raw_body, values)) } : request.body !== void 0 && { body: JSON.stringify(fill(request.body, values)) }
 });
 var LOGIN = /^(?:authorization|cookie|x-api-key|x-auth-token|api-key)$/i;
+var commandsOf = (recipe) => [...recipe.build ?? [], ...recipe.migrate ? [recipe.migrate] : [], ...recipe.seed ? [recipe.seed] : [], recipe.start];
+var ADD = {
+  build: "build, if it has to be built",
+  migrate: "migrate",
+  next_migration: "next_migration",
+  settings: "required, with every setting that production must have",
+  access: "a login header in the requests",
+  isolation: "other_user, and a request with the ID of a saved item in its path",
+  bad_input: "a request with a body",
+  burst: "a GET request",
+  restart: "keeps",
+  service_fails: "{service} in env, and calls_service on the requests that need it",
+  service_hangs: "the same",
+  only_once: "only_once on a request that calls the service, such as a payment"
+};
+function exampleMigration(files) {
+  const newest = files.filter((rel) => /migrat[^/]*\/[^/]+\.sql$/i.test(rel) && !/down\.sql$/i.test(rel)).sort().at(-1);
+  if (!newest) return void 0;
+  const name = posix4.basename(newest);
+  const digits = /^\d+/.exec(name)?.[0];
+  const next = digits ? String(BigInt(digits) + 1n).padStart(digits.length, "0") + "_productionize_example.sql" : "zzz_productionize_example.sql";
+  return { file: posix4.join(posix4.dirname(newest), next), content: "CREATE TABLE productionize_example (id INTEGER);\n" };
+}
 async function rehearse({ root, git, ledger, recipe, signal, onProgress }) {
   if (sandboxed()) throw new UserError("The rehearsal has to reach the application on a local port, and cannot do that through --sandbox. Start the server without it, or leave the rehearsal out.");
   const scripts = existsSync3(join8(root, "package.json")) ? JSON.parse(readFileSync6(join8(root, "package.json"), "utf8")).scripts ?? {} : {};
-  for (const line of [...recipe.build ?? [], ...recipe.migrate ? [recipe.migrate] : [], recipe.start]) refuseInstall(line, scripts);
+  for (const line of commandsOf(recipe)) refuseInstall(line, scripts);
   for (const name of recipe.required) if (!(name in recipe.env)) throw new UserError(`${name} is listed as required but has no test value in env.`);
   if (recipe.next_migration && (posix4.isAbsolute(recipe.next_migration.file) || posix4.normalize(recipe.next_migration.file).startsWith("..") || existsSync3(join8(root, recipe.next_migration.file)))) throw new UserError("next_migration needs the path of a new file in the project.");
   const files = git.files().filter((rel) => !rel.startsWith(".productionize/"));
+  const nextMigration = recipe.next_migration ?? exampleMigration(files);
   let size = 0;
   for (const rel of files) size += lstatSync5(join8(root, rel), { throwIfNoEntry: false })?.size ?? 0;
   if (files.length > 2e4 || size > 500 * 1024 * 1024) throw new UserError("The project is too large to copy.");
@@ -39100,6 +39127,13 @@ async function rehearse({ root, git, ledger, recipe, signal, onProgress }) {
   const stop = async (run) => {
     await run.kill();
     alive.delete(run);
+  };
+  let seedError = "";
+  const seed = async (dir, where = copy) => {
+    if (!recipe.seed) return true;
+    const done = await once(recipe.seed, dir, 6e4, where);
+    if (!done.ok) seedError = `${done.why}. ${last(done.output)}`;
+    return done.ok;
   };
   const healthy = async (port, ms = 5e3) => {
     const reply = await send(port, { method: "GET", path: recipe.health }, ms);
@@ -39167,26 +39201,30 @@ async function rehearse({ root, git, ledger, recipe, signal, onProgress }) {
     if (!results.has("build")) set2("build", "pass", "Files that git ignores were not there, and it still built.");
     const prepared = async () => {
       const dir2 = newDir();
-      return { dir: dir2, done: recipe.migrate ? await once(recipe.migrate, dir2, 12e4) : null };
+      const done = recipe.migrate ? await once(recipe.migrate, dir2, 12e4) : null;
+      if (done?.ok !== false) await seed(dir2);
+      return { dir: dir2, done };
     };
-    const { dir, done: first } = await prepared();
+    const dir = newDir();
+    const first = recipe.migrate ? await once(recipe.migrate, dir, 12e4) : null;
     if (!recipe.migrate) set2("migrate", "unknown", "No migration command was given.");
     else if (!first.ok) set2("migrate", "fail", `On an empty database: ${first.why}. ${last(first.output)}`);
     else {
       const again = await once(recipe.migrate, dir, 12e4);
       set2("migrate", again.ok ? "pass" : "fail", again.ok ? "Both runs ended with code 0." : `The second run failed, as it would on the next deploy: ${again.why}. ${last(again.output)}`);
     }
-    if (!recipe.next_migration || !recipe.migrate || results.get("migrate").result !== "pass") set2("next_migration", "unknown", recipe.migrate ? "No example was given, or the migrations of today do not run." : "No migration command was given.");
+    if (!nextMigration || !recipe.migrate || results.get("migrate").result !== "pass") set2("next_migration", "unknown", recipe.migrate ? "No example was given, or the migrations of today do not run." : "No migration command was given.");
     else {
-      const added = join8(copy, recipe.next_migration.file);
+      const added = join8(copy, nextMigration.file);
       mkdirSync3(dirname4(added), { recursive: true });
-      writeFileSync5(added, recipe.next_migration.content);
+      writeFileSync5(added, nextMigration.content);
       const there = newDir();
       const one = await once(recipe.migrate, there, 12e4);
       const two = one.ok ? await once(recipe.migrate, there, 12e4) : one;
       rmSync4(added);
       set2("next_migration", one.ok ? two.ok ? "pass" : "fail" : "unknown", !one.ok ? `The example itself does not run: ${last(one.output)}` : two.ok ? "It ran, and so did the deploy after it." : `With one more migration, the deploy after it fails: ${two.why}. ${last(two.output)}`);
     }
+    const seeded = first?.ok === false ? true : await seed(dir);
     let { run, port, ready } = await start(dir);
     if (!ready) {
       set2("start", "fail", `${run.exit() ? `It ended with code ${run.exit().code}` : `${recipe.health} was not ready after ${recipe.start_within_seconds} s`}. ${last(run.output())}`);
@@ -39196,6 +39234,7 @@ async function rehearse({ root, git, ledger, recipe, signal, onProgress }) {
     set2("start", "pass", `${recipe.health} answered.`);
     const normal = await walk2(port, dir);
     const works = normal.wrong === null && recipe.requests.length > 0;
+    if (!seeded && !works) set2("requests", "fail", "The seed command failed. " + seedError);
     set2("requests", works ? "pass" : recipe.requests.length === 0 ? "unknown" : "fail", works ? `${normal.calls.length} requests.` : normal.wrong ?? "No requests were given.");
     const after = "It rests on the normal requests, and those did not all work.";
     const closed = normal.calls.filter(({ call }) => Object.keys(call.headers ?? {}).some((name) => LOGIN.test(name)));
@@ -39205,25 +39244,33 @@ async function rehearse({ root, git, ledger, recipe, signal, onProgress }) {
       if (reply && reply.status < 400) set2("access", "fail", `${request.name} answers ${reply.status} without its login.`);
     }
     if (!results.has("access")) set2("access", "pass", `${closed.length} requests were refused without their login. `);
-    const others = Object.entries(recipe.other_user ?? {});
-    const missing = others.find(([own2, other]) => !normal.values.has(own2) || !normal.values.has(other));
-    const personal = closed.filter(({ request }) => others.some(([own2]) => JSON.stringify(request.headers).includes(`{${own2}}`)) && Object.keys(Object.assign({}, ...recipe.requests.map((r) => r.save))).some((name) => !(name in (recipe.other_user ?? {})) && (request.path + JSON.stringify(request.body ?? "")).includes(`{${name}}`)));
-    if (others.length === 0 || missing) set2("isolation", "unknown", missing ? `The requests save no value called ${missing.find((name) => !normal.values.has(name))}.` : "The recipe has no second user.");
+    const saved = new Set(recipe.requests.flatMap((request) => Object.keys(request.save ?? {})));
+    const names = (value) => [...(JSON.stringify(value) ?? "").matchAll(/\{(\w+)\}/g)].map((match) => match[1]).filter((name) => saved.has(name));
+    const personal = closed.filter(({ request }) => names([request.path, request.body]).length > 0);
+    const login = Object.entries(recipe.other_user ?? {}).map(([name, value]) => [name, String(fill(value, normal.values))]);
+    if (login.length === 0) set2("isolation", "unknown", "The recipe has no second user.");
     else if (personal.length === 0) set2("isolation", "unknown", "No request with a login names a saved item, such as /invoices/{invoice}.");
+    else if (login.some(([, value]) => /\{\w+\}/.test(value))) set2("isolation", "unknown", "other_user names a value that no request saved.");
     else {
-      const swapped = new Map(normal.values);
-      for (const [own2, other] of others) swapped.set(own2, normal.values.get(other));
+      const own2 = new Set(login.map(([name]) => name.toLowerCase()));
+      const other = (call) => ({ ...call, headers: { ...Object.fromEntries(Object.entries(call.headers ?? {}).filter(([name]) => !own2.has(name.toLowerCase()))), ...Object.fromEntries(login) } });
+      const general = closed.filter((call) => !personal.includes(call) && call.request.method === "GET");
+      let known = general.length === 0;
+      for (const { call, request } of general) known ||= (await send(port, other(call), 1e4))?.status === request.status;
       const open2 = [];
-      for (const { request } of personal) {
-        const reply = await send(port, toCall(request, swapped), 1e4);
+      for (const { request, call } of personal) {
+        const reply = await send(port, other(call), 1e4);
         if (reply && reply.status < 400) open2.push(`${request.name} (${reply.status})`);
       }
-      set2("isolation", open2.length > 0 ? "fail" : "pass", open2.length > 0 ? `A second user can use the items of the first: ${open2.join(", ")}.` : `${personal.length} requests for the first user's items were refused for the second.`);
+      if (open2.length > 0) set2("isolation", "fail", `A second user can use the items of the first: ${open2.join(", ")}.`);
+      else if (!known) set2("isolation", "unknown", "The login of the second user works nowhere, so being refused shows nothing.");
+      else set2("isolation", "pass", `${personal.length} requests for the first user's items were refused for the second.`);
     }
     const withBody = normal.calls.filter(({ call }) => call.body !== void 0);
+    const withJson = withBody.filter(({ request }) => request.raw_body === void 0);
     let tried = 0;
     const wrong = [];
-    for (const { request, call } of withBody) {
+    for (const { request, call } of withJson) {
       for (const [what, body] of wrongBodies(call.body)) {
         stopped();
         tried++;
@@ -39242,7 +39289,7 @@ async function rehearse({ root, git, ledger, recipe, signal, onProgress }) {
       if (!ready) break;
     }
     if (wrong.length > 0) set2("bad_input", "fail", wrong.slice(0, 6).join("; ") + (wrong.length > 6 ? `; and ${wrong.length - 6} more` : "") + ".");
-    else set2("bad_input", tried ? "pass" : "unknown", tried ? `${tried} wrong bodies got an answer below 500.` : "No request has a body.");
+    else set2("bad_input", tried ? "pass" : "unknown", tried ? `${tried} wrong bodies got an answer below 500.` : "No request has a JSON body.");
     if (!results.has("error_text")) set2("error_text", tried ? "pass" : "unknown", tried ? "No stack trace or file name in the answers." : "No request has a body.");
     if (withBody.length === 0) set2("body_limit", "unknown", "No request has a body.");
     else if (ready) {
@@ -39250,7 +39297,7 @@ async function rehearse({ root, git, ledger, recipe, signal, onProgress }) {
       const all2 = taken >= 60 * 1024 * 1024;
       set2("body_limit", all2 ? "fail" : "pass", all2 ? `${withBody[0].request.name} read all of a 64 MB body. A few of these at once use up the memory. A proxy in front may have a limit; the application has none.` : `It stopped after about ${Math.round(taken / 1024 / 1024)} MB.`);
       if (await run.ended(300)) {
-        set2("bad_input", "fail", "A 64 MB body ended the process.");
+        set2("bad_input", "fail", `The process ended when a client sent 64 MB to ${withBody[0].request.name} and hung up.`);
         ({ run, port, ready } = await start(dir));
       }
     }
@@ -39354,6 +39401,7 @@ host: 127.0.0.1\r
     else {
       const own2 = newDir();
       const made = await once(recipe.migrate, own2, 12e4, previous);
+      if (made.ok) await seed(own2, previous);
       const old = made.ok ? await start(own2, void 0, previous) : null;
       if (!old?.ready) for (const check2 of ["upgrade", "rollback"]) set2(check2, "unknown", "The previous version does not start with this recipe.");
       else {
@@ -40163,7 +40211,7 @@ function serverFactory(options) {
         const { root, git, ledger } = open2();
         if (!git) throw new UserError("rehearse_deploy needs a git repository, to know which files belong to the project.");
         const recipe = given ?? savedRecipe(ledger);
-        const lines = [...recipe.build ?? [], ...recipe.migrate ? [recipe.migrate] : [], recipe.start].map((line) => line.join(" "));
+        const lines = commandsOf(recipe).map((line) => line.join(" "));
         const question = consent(ctx, "rehearse " + lines.join("\n"), `Productionize wants to start this project on your machine, from a temporary copy, with test settings: ${lines.join(" ; ")}. It runs with your rights: it can read files and use the network.`, "Allow these commands", "tell the user which commands you would have run");
         if (question) return question;
         const token = ctx.mcpReq._meta?.progressToken;
@@ -40182,12 +40230,15 @@ function serverFactory(options) {
           ledger.keep("rehearsal", done);
           return done;
         });
+        const works = result.checks.some((c) => c.check === "requests" && c.result === "pass");
+        const hints = works ? result.checks.flatMap((c) => c.result === "unknown" && ADD[c.check] ? [`- ${c.check}: ${ADD[c.check]}`] : []) : [];
         const count = (name) => result.checks.filter((c) => c.result === name).length;
         const sorted = [...result.checks].sort((a, b) => ["fail", "accepted", "unknown", "pass"].indexOf(a.result) - ["fail", "accepted", "unknown", "pass"].indexOf(b.result));
         return {
           content: text([
             `${count("pass")} passed, ${count("fail")} failed, ${count("unknown")} unknown. Record each failure as a finding, unless the recipe is wrong. An unknown is not a pass: improve the recipe if you can.`,
-            ...sorted.map((c) => `- ${c.result.toUpperCase()} ${c.check}: ${CHECKS[c.check]}. ${c.detail}`)
+            ...sorted.map((c) => `- ${c.result.toUpperCase()} ${c.check}: ${CHECKS[c.check]}. ${c.detail}`),
+            ...hints.length > 0 ? ["", "To decide more, call again with these in the recipe, where they fit the project:", ...hints] : []
           ].join("\n")),
           structuredContent: { checks: sorted.map((c) => ({ ...c, question: CHECKS[c.check] })), passed: count("pass"), failed: count("fail"), unknown: count("unknown") }
         };

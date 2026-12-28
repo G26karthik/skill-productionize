@@ -1,6 +1,6 @@
 # The MCP server
 
-It gives an agent six tools to find production defects, prove fixes and check the evidence. It runs on
+It gives an agent eight tools to find production defects, prove fixes and check the evidence. It runs on
 your machine, needs no account, makes no network calls, and stays inside one project folder. How and why it is
 built this way: [architecture.md](architecture.md).
 
@@ -37,8 +37,8 @@ codex mcp add productionize -- node /path/to/skill-productionize/mcp/dist/produc
 
 Ask for what you want: "make this service production ready", or "audit this and change nothing". The usual order:
 
-1. `scan_repo` saves the starting point and lists places to read.
-2. The agent reads the code and saves its findings with `record_finding`.
+1. `scan_repo` saves the starting point and lists places to read. `audit` hands out the code part by part, so that nothing is left out.
+2. For an application, `rehearse_deploy` starts it and shows what breaks. The agent saves its findings with `record_finding`.
 3. It fixes them and writes tests.
 4. `prove_fix` asks you once whether it may run the project's tests, then runs them with and without each fix. It also names changed lines that no test needs.
 5. `check_gate` lists what is open, unproven or unexplained, and returns the evidence table for the report.
@@ -48,6 +48,20 @@ you would run anyway.
 
 Findings are saved in `.productionize/findings/`. Commit them if you want the next person or agent to carry on. Delete the
 folder to start again.
+
+## The deploy rehearsal
+
+`rehearse_deploy` needs a recipe: how to start the application, test settings, and a few normal requests. The agent writes it, and it is saved in `.productionize/rehearsal.json`. Everything after
+that is fixed: 20 checks, each of them pass, fail or unknown. A check that could not run is unknown, never a pass. It works for anything that answers HTTP and can start on your machine without
+Docker. Packages have to be installed already. Other services are replaced by a stand-in that can answer, fail or hang.
+
+Only put test values in the recipe. The application runs with your rights, and the rehearsal cannot run inside `--sandbox`.
+
+Windows has no SIGTERM, so the shutdown check needs Linux or macOS. In CI, after a commit of the recipe:
+
+```bash
+node /path/to/skill-productionize/mcp/dist/productionize.mjs rehearse --allow-run
+```
 
 ## Languages
 
@@ -84,7 +98,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - uses: G26karthik/skill-productionize@v3.3.0
+      - uses: G26karthik/skill-productionize@v4.0.0
         # with:
         #   rerun-proofs: true
 ```
@@ -158,7 +172,7 @@ Other tools and [sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 
 1. Set the version in `mcp/package.json`, `mcp/manifest.json`, `plugin.json`, `.claude-plugin/plugin.json` and `SKILL.md`.
 2. Run `npm test` in `mcp/` and commit, including `mcp/dist`.
-3. Set the action's version in this file, and push a tag such as `v3.3.0`. The release workflow tests again, creates the GitHub release with `productionize.mcpb`, and
+3. Set the action's version in this file, and push a tag such as `v4.0.0`. The release workflow tests again, creates the GitHub release with `productionize.mcpb`, and
    publishes to the [MCP Registry](https://modelcontextprotocol.io/registry/quickstart.md). It logs in with GitHub's short-lived identity, so there is
    no token to store.
 4. Run `directory/build.sh && git push origin claude-directory`. This refreshes the skill-only edition that the Claude plugin directory follows.

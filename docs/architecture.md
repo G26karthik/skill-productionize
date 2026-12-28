@@ -99,7 +99,7 @@ with a message instead of looking like an empty list. Commit the findings; the s
 from the proof and the current files. The gate also never says "ready". It can see missing
 evidence. It cannot see a defect that nobody wrote down.
 
-**4. Few tools, each a step of the work.** Every tool definition costs context in every session. Six
+**4. Few tools, each a step of the work.** Every tool definition costs context in every session. Eight
 tools cover the whole job, and most accept a batch. Results come in pages.
 
 **5. Scan rules are few and precise.** Fourteen patterns, most of them for nine languages, for defects that common scanners miss, such
@@ -120,6 +120,11 @@ So there are no modes for different audiences. There is one record, shown as rem
 
 **9. Other scanners by format, not by name.** Results come in through SARIF. The server starts no scanner, so a scan gives the same result on every machine and nothing is downloaded.
 A built-in syntax tree (ast-grep, tree-sitter) was left out: it adds megabytes per language, and the scan only points at places to read.
+
+**10. Run it, do not only read it.** Until version 4 the server read code and never started the application. The rehearsal does, and no model decides its result. 18 of the 20 checks have a test with an application that has
+exactly that fault (not yet: build and requests), because a check that cannot fail is worth nothing. *Cost:* it needs a recipe, and it is limited to HTTP applications that start without Docker.
+
+**11. The server decides what has to be looked at.** An agent that reads a whole project skips parts of it. `audit` keeps the list. Whether this finds more defects is not measured yet.
 
 ## Threat model
 
