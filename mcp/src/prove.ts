@@ -71,7 +71,7 @@ function linkModules(root: string, dir: string, modules: string, target: string,
 }
 
 /** Copies the working tree, links installed packages, and returns how to remove it all safely. */
-function copyTree(root: string, files: string[], parent: string, name: string): { dir: string; links: string[] } {
+export function copyTree(root: string, files: string[], parent: string, name: string): { dir: string; links: string[] } {
   const dir = join(parent, name);
   const links: string[] = [];
   const link = (from: string, to: string) => {

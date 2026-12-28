@@ -189,6 +189,16 @@ export class Ledger {
     return start;
   }
 
+  /** A record of its own, such as the rehearsal. Null when there is none. */
+  record<T>(name: "audit" | "rehearsal", schema: z.ZodType<T>): T | null {
+    const path = join(this.#root, DIR, name + ".json");
+    return lstatSync(path, { throwIfNoEntry: false }) ? this.#read(path, schema) : null;
+  }
+
+  keep(name: "audit" | "rehearsal", data: unknown): void {
+    this.#write(this.#dir(), name + ".json", JSON.stringify(data, null, 1) + "\n");
+  }
+
   hasStart(): boolean {
     return this.#base !== undefined || lstatSync(join(this.#root, DIR, "run.json"), { throwIfNoEntry: false }) !== undefined;
   }

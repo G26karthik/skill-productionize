@@ -50,7 +50,7 @@ const TAIL = 4000;
 const MAX_OUTPUT = 16 * 1024 * 1024;
 
 /** Only what a program needs to start. The user's tokens and database settings stay behind. */
-function cleanEnv(scratch: string, extra: Record<string, string | undefined>): Record<string, string> {
+export function cleanEnv(scratch: string, extra: Record<string, string | undefined>): Record<string, string> {
   const env: Record<string, string> = {
     HOME: scratch, USERPROFILE: scratch, TEMP: scratch, TMP: scratch, TMPDIR: scratch, CI: "1", NODE_ENV: "test", NO_COLOR: "1", PYTHONUTF8: "1", PYTHONDONTWRITEBYTECODE: "1",
   };
@@ -61,7 +61,7 @@ function cleanEnv(scratch: string, extra: Record<string, string | undefined>): R
   return env;
 }
 
-function killTree(pid: number): void {
+export function killTree(pid: number): void {
   if (process.platform === "win32") {
     spawnSync(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"), ["/T", "/F", "/PID", String(pid)], { stdio: "ignore", windowsHide: true });
     return;

@@ -10,6 +10,7 @@ import { hashFile, hashOf, Ledger } from "./ledger.ts";
 import { useSandbox } from "./process.ts";
 import { isInside, isTest, openRoot, UserError } from "./project.ts";
 import { proveFixes } from "./prove.ts";
+import { CHECKS, rehearsalSchema, rehearse } from "./rehearse.ts";
 import { runnerFor } from "./runner.ts";
 import { ruleById } from "./rules.ts";
 import { readSarif, writeSarif } from "./sarif.ts";
@@ -21,6 +22,8 @@ const HELP = `productionize ${manifest.version}
   productionize [serve]           Run the MCP server on stdin and stdout
   productionize scan [path]       List candidates and explain them. Writes nothing
   productionize import <file>     Take the results of another scanner (SARIF) into the findings
+  productionize rehearse          Start the application with the saved recipe and try to break it. Needs --allow-run.
+                                  Exit code 0 nothing failed, 1 a check failed, 3 it could not run
   productionize gate              Check the evidence. Exit code 0 passed, 1 blocked, 2 incomplete, 3 it could not run
 
   --root <folder>    Project folder. Default: CLAUDE_PROJECT_DIR, then the current folder
@@ -98,6 +101,17 @@ async function main(): Promise<number | undefined> {
     for (const finding of fresh) ledger.save(finding);
     console.log(`${findings.length} results read, ${fresh.length} new. Each one is a candidate to judge.${outside ? ` ${outside} outside the project were skipped.` : ""}${left_out ? ` ${left_out} over the limit were left out.` : ""}`);
     return 0;
+  }
+  if (command === "rehearse") {
+    if (!git) throw new UserError("rehearse needs a git repository.");
+    if (!allowRun) throw new UserError("rehearse starts the project's application. Add --allow-run.");
+    const ledger = new Ledger(root);
+    const saved = ledger.record("rehearsal", rehearsalSchema);
+    if (!saved) throw new UserError("There is no .productionize/rehearsal.json. Let your agent call rehearse_deploy once, and commit that file.");
+    const { checks, platform } = await rehearse({ root, git, ledger, recipe: saved.recipe });
+    if (values.json) console.log(JSON.stringify({ productionize: manifest.version, commit: git.commit(), platform, checks }, null, 2));
+    else for (const c of checks) console.log(`${c.result.toUpperCase().padEnd(9)}${CHECKS[c.check]}. ${c.detail.replace(/[\r\n]+/g, " ")}`);
+    return checks.some((c) => c.result === "fail") ? 1 : 0;
   }
   if (command === "gate") {
     let base: string | undefined;
