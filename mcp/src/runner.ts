@@ -108,7 +108,7 @@ function readTests(path: string): TestOutcome[] {
 /** The package a test belongs to: the nearest folder above it with such a file. Its own test command would start there. */
 const packageOf = (root: string, rel: string, marks: (dir: string) => boolean) => [...above(rel)].find((dir) => marks(join(root, dir))) ?? "";
 
-function pythonFor(root: string, git: Git, test: string): string {
+export function pythonFor(root: string, git: Git, test: string): string {
   for (const venv of [...above(test)].flatMap((dir) => [posix.join(dir, ".venv"), posix.join(dir, "venv")])) {
     const python = join(root, venv, process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
     // A virtual environment is made by the user. One that is committed came with the repository.

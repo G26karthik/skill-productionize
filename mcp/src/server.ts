@@ -5,6 +5,7 @@ import {
   acceptedContent, type CallToolResult, CLIENT_CAPABILITIES_META_KEY, type InputRequiredResult, inputRequired, inputResponse, McpServer, type ServerContext,
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { answer, answerSchema, auditSchema, openQuestions, QUESTIONS, unitsOf } from "./audit.ts";
 import { CHECKLISTS, TOPICS } from "./checklists.ts";
 import { checkGate, evidenceTable, STATES } from "./gate.ts";
 import { Git } from "./git.ts";
@@ -13,6 +14,7 @@ import { estimateLoad, QUANTITIES, type Quantity } from "./load.ts";
 import { openRoot, UserError } from "./project.ts";
 import { sandboxed } from "./process.ts";
 import { proveFixes } from "./prove.ts";
+import { ADD, CHECKS, commandsOf, type Recipe, recipeSchema, rehearsalSchema, rehearse } from "./rehearse.ts";
 import { SEVERITIES } from "./rules.ts";
 import { runnerFor } from "./runner.ts";
 import { listFiles, recordCandidates, scan } from "./scan.ts";
@@ -25,9 +27,9 @@ export interface Options {
 }
 
 const PAGE = 40;
-const INSTRUCTIONS = `Finds production defects, proves fixes and checks the evidence. You judge and edit; this server detects, runs and counts.
-Order: scan_repo before any change (it saves the starting point) -> read the code and judge -> record_finding -> fix -> prove_fix after your last edit -> check_gate before you report.
-The scan lists places to read. Most serious defects are not patterns, so audit the code yourself too. get_checklist topic "workflow" has the full method.`;
+const INSTRUCTIONS = `Makes a codebase ready for production: finds defects, starts the application and tries to break it, proves fixes and checks the evidence. You read, judge and edit; this server runs, counts and keeps the list.
+Order: scan_repo before any change (it saves the starting point) -> audit, until it has no more questions -> rehearse_deploy, to see what fails when it runs -> record_finding -> fix -> prove_fix after your last edit -> rehearse_deploy again -> check_gate before you report.
+For a library or a small script, leave out rehearse_deploy. get_checklist topic "workflow" has the full method.`;
 
 const severity = z.enum(SEVERITIES);
 const text = (value: string) => [{ type: "text" as const, text: value }];
@@ -84,6 +86,12 @@ function toFinding(input: z.infer<typeof findingInput>, ledger: Ledger, root: st
   };
 }
 
+function savedRecipe(ledger: Ledger): Recipe {
+  const saved = ledger.record("rehearsal", rehearsalSchema);
+  if (!saved) throw new UserError("No recipe is saved yet. Say how to start the application and what normal use is.");
+  return saved.recipe;
+}
+
 function canAsk(server: McpServer, ctx: ServerContext): boolean {
   const envelope = ctx.mcpReq.envelope as Record<string, { elicitation?: unknown } | undefined> | undefined;
   const capabilities = envelope?.[CLIENT_CAPABILITIES_META_KEY] ?? server.server.getClientCapabilities();
@@ -126,6 +134,19 @@ export function serverFactory(options: Options): () => McpServer {
       { name: "productionize", title: "Productionize", version: options.version },
       { instructions: INSTRUCTIONS, logger: { warn: (...args: unknown[]) => console.error("[mcp]", ...args) } },
     );
+
+    /** Null when the user has allowed it. Otherwise the question to ask, or an error that says what to do instead. */
+    const consent = (ctx: ServerContext, what: string, message: string, title: string, otherwise: string): InputRequiredResult | null => {
+      if (options.allowRun || approved.has(what)) return null;
+      const answer = inputResponse(ctx.mcpReq.inputResponses, "approve");
+      if (acceptedContent(ctx.mcpReq.inputResponses, "approve", z.object({ allow: z.boolean() }))?.allow !== true) {
+        if (answer.kind === "elicit") throw new UserError(`The user did not allow this to run. Do not ask again. Instead, ${otherwise}.`);
+        if (!canAsk(server, ctx)) throw new UserError(`This client cannot ask the user for approval. The user can start the server with --allow-run. Until then, ${otherwise}.`);
+        return inputRequired({ inputRequests: { approve: inputRequired.elicit({ message, requestedSchema: z.object({ allow: z.boolean().meta({ title }) }) }) } });
+      }
+      approved.add(what);
+      return null;
+    };
 
     server.registerTool(
       "scan_repo",
@@ -229,25 +250,8 @@ export function serverFactory(options: Options): () => McpServer {
           const { root, git, ledger } = open();
           if (!git) throw new UserError("prove_fix needs a git repository to know what the code was before. Record the finding as fixed_unproven.");
           const runner = runnerFor(root, git, test_file);
-          if (!options.allowRun && !approved.has(runner.exe)) {
-            const answer = inputResponse(ctx.mcpReq.inputResponses, "approve");
-            if (answer.kind === "elicit" && answer.action !== "accept") throw new UserError("The user did not allow tests to run. Do not ask again. Record the finding as fixed_unproven.");
-            if (acceptedContent(ctx.mcpReq.inputResponses, "approve", z.object({ allow: z.boolean() }))?.allow !== true) {
-              if (answer.kind === "elicit") throw new UserError("The user did not allow tests to run. Do not ask again. Record the finding as fixed_unproven.");
-              if (!canAsk(server, ctx)) {
-                throw new UserError("This client cannot ask the user for approval. The user can start the server with --allow-run. Until then, run the test yourself and record the finding as fixed_unproven, with the command and result.");
-              }
-              return inputRequired({
-                inputRequests: {
-                  approve: inputRequired.elicit({
-                    message: `Productionize wants to run tests from this project (first: ${test_file}) with ${runner.label}. ${sandboxed() ? "They run on temporary copies, inside the sandbox command you set." : "They run on temporary copies, but with your rights: they can read files and use the network."} This allows such tests until the server stops.`,
-                    requestedSchema: z.object({ allow: z.boolean().meta({ title: "Allow this project's tests to run" }) }),
-                  }),
-                },
-              });
-            }
-            approved.add(runner.exe);
-          }
+          const question = consent(ctx, runner.exe, `Productionize wants to run tests from this project (first: ${test_file}) with ${runner.label}. ${sandboxed() ? "They run on temporary copies, inside the sandbox command you set." : "They run on temporary copies, but with your rights: they can read files and use the network."} This allows such tests until the server stops.`, "Allow this project's tests to run", "run the test yourself and record the finding as fixed_unproven, with the command and result");
+          if (question) return question;
           const token = ctx.mcpReq._meta?.progressToken;
           const { results, parts } = await inTurn(() =>
             proveFixes({
@@ -261,6 +265,88 @@ export function serverFactory(options: Options): () => McpServer {
           if (parts && parts.untested.length > 0) lines.push(`These changed lines can go and every proven test still passes: ${parts.untested.join(", ")}. Test the ones that matter, and remove the ones that serve no finding.`);
           if (parts && parts.tried < parts.total) lines.push(`Took out ${parts.tried} of ${parts.total} changed parts, then stopped for time.`);
           return { content: text(lines.join("\n")), structuredContent: { results, parts } };
+        }),
+    );
+
+    server.registerTool(
+      "audit",
+      {
+        title: "Work through the code",
+        description:
+          "Gives the next parts of the code to read, with the questions that fit each part, until every one has an answer. Call it without answers to begin, then with your answers to get the next parts. An answer needs the line that shows it. For a defect, call record_finding first and give its ID.",
+        inputSchema: z.object({
+          answers: z.array(answerSchema).max(120).default([]).describe("Your answers to the parts you were given"),
+          path: z.string().max(500).optional().describe("Only this folder or file"),
+        }),
+        outputSchema: z.object({
+          next: z.array(z.object({ file: z.string(), from: z.number(), to: z.number(), questions: z.array(z.string()), look_at: z.array(z.number()) })),
+          questions: z.record(z.string(), z.string()), parts_left: z.number(), parts: z.number(),
+        }),
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      },
+      ({ answers, path }) =>
+        guarded(() => inTurn(() => {
+          const { root, git, ledger } = open();
+          const units = unitsOf(root, git, path);
+          const audit = answer(root, ledger, ledger.record("audit", auditSchema) ?? {}, unitsOf(root, git), answers);
+          if (answers.length > 0) ledger.keep("audit", audit);
+          const left = openQuestions(audit, units);
+          // As much as can be read with care at once.
+          let lines = 0;
+          const next = left.filter((unit, index) => (lines += unit.to - unit.from + 1) <= 600 || index === 0).slice(0, 12);
+          const asked = Object.fromEntries(Object.entries(QUESTIONS).filter(([name]) => next.some((unit) => unit.questions.includes(name as keyof typeof QUESTIONS))));
+          return {
+            content: text(next.length === 0 ? `Every question has an answer (${units.length} parts). Next: rehearse_deploy for an application, then fix.` : [
+              `${left.length} of ${units.length} parts are open. Read these, look for defects that no list names too, and answer each question:`,
+              ...next.map((unit) => `- ${unit.file}:${unit.from}-${unit.to} | ${unit.questions.join(", ")}${unit.look_at.length > 0 ? ` | lines ${unit.look_at.join(", ")}` : ""}`),
+              "", ...Object.entries(asked).map(([name, question]) => `${name}: ${question}`),
+            ].join("\n")),
+            structuredContent: { next: next.map(({ file, from, to, questions, look_at }) => ({ file, from, to, questions, look_at })), questions: asked, parts_left: left.length, parts: units.length },
+          };
+        })),
+    );
+
+    server.registerTool(
+      "rehearse_deploy",
+      {
+        title: "Start the application and try to break it",
+        description:
+          "Starts the application from a clean copy with test settings and does to it what production will do: migrations twice and once more, normal requests, a second user, wrong input, a huge body, a service that fails or hangs, a payment sent five times at once, a restart, SIGTERM, a missing setting, and the way from the previous version and back. No model decides the result. You say how to start it and what normal use is. Runs project code, so the user must approve it. Run it before you fix, to find defects, and again after your last edit. Not for libraries and scripts.",
+        inputSchema: z.object({ recipe: recipeSchema.optional().describe("Leave it out to run the saved recipe again") }),
+        outputSchema: z.object({ checks: z.array(z.object({ check: z.string(), question: z.string(), result: z.string(), detail: z.string() })), passed: z.number(), failed: z.number(), unknown: z.number() }),
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      },
+      ({ recipe: given }, ctx): Promise<CallToolResult | InputRequiredResult> =>
+        guarded<CallToolResult | InputRequiredResult>(async () => {
+          const { root, git, ledger } = open();
+          if (!git) throw new UserError("rehearse_deploy needs a git repository, to know which files belong to the project.");
+          const recipe = given ?? savedRecipe(ledger);
+          const lines = commandsOf(recipe).map((line) => line.join(" "));
+          const question = consent(ctx, "rehearse " + lines.join("\n"), `Productionize wants to start this project on your machine, from a temporary copy, with test settings: ${lines.join(" ; ")}. It runs with your rights: it can read files and use the network.`, "Allow these commands", "tell the user which commands you would have run");
+          if (question) return question;
+          const token = ctx.mcpReq._meta?.progressToken;
+          const result = await inTurn(async () => {
+            const done = await rehearse({
+              root, git, ledger, recipe, signal: ctx.mcpReq.signal,
+              onProgress: (progress, total, message) => {
+                if (token !== undefined) void ctx.mcpReq.notify({ method: "notifications/progress", params: { progressToken: token, progress, total, message } }).catch(() => {});
+              },
+            });
+            ledger.keep("rehearsal", done);
+            return done;
+          });
+          const works = result.checks.some((c) => c.check === "requests" && c.result === "pass");
+          const hints = works ? result.checks.flatMap((c) => (c.result === "unknown" && ADD[c.check] ? [`- ${c.check}: ${ADD[c.check]}`] : [])) : [];
+          const count = (name: string) => result.checks.filter((c) => c.result === name).length;
+          const sorted = [...result.checks].sort((a, b) => ["fail", "accepted", "unknown", "pass"].indexOf(a.result) - ["fail", "accepted", "unknown", "pass"].indexOf(b.result));
+          return {
+            content: text([
+              `${count("pass")} passed, ${count("fail")} failed, ${count("unknown")} unknown. Record each failure as a finding, unless the recipe is wrong. An unknown is not a pass: improve the recipe if you can.`,
+              ...sorted.map((c) => `- ${c.result.toUpperCase()} ${c.check}: ${CHECKS[c.check]}. ${c.detail}`),
+              ...(hints.length > 0 ? ["", "To decide more, call again with these in the recipe, where they fit the project:", ...hints] : []),
+            ].join("\n")),
+            structuredContent: { checks: sorted.map((c) => ({ ...c, question: CHECKS[c.check] })), passed: count("pass"), failed: count("fail"), unknown: count("unknown") },
+          };
         }),
     );
 

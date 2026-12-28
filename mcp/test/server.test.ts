@@ -122,9 +122,9 @@ test("long results come in pages and stay small", async (t) => {
 test("the tool list is small and says what each tool may do", async (t) => {
   const { client } = await connect(t, project(t, { "cart.mjs": APP }));
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ["check_gate", "estimate_load", "get_checklist", "prove_fix", "record_finding", "scan_repo"]);
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), ["audit", "check_gate", "estimate_load", "get_checklist", "prove_fix", "record_finding", "rehearse_deploy", "scan_repo"]);
   assert.deepEqual(tools.filter((tool) => tool.annotations?.readOnlyHint).map((tool) => tool.name).sort(), ["check_gate", "estimate_load", "get_checklist"]);
-  assert.ok(JSON.stringify(tools).length < 16_000, `tool list is ${JSON.stringify(tools).length} characters`);
+  assert.ok(JSON.stringify(tools).length < 20_000, `tool list is ${JSON.stringify(tools).length} characters`);
   assert.match(client.getInstructions() ?? "", /scan_repo before any change/);
 });
 

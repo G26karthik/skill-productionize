@@ -5,6 +5,8 @@ import { type Finding, hashOf, isFresh, type Ledger, untestedLines } from "./led
 import { isSource, isTest } from "./project.ts";
 import { languageOf, ruleById } from "./rules.ts";
 import { mask } from "./source.ts";
+import { auditSchema, openQuestions, unitsOf } from "./audit.ts";
+import { CHECKS, codeHash, type Rehearsal, rehearsalSchema } from "./rehearse.ts";
 import { candidateIds, listFiles, scan } from "./scan.ts";
 
 export const STATES = ["proven", "settled_by_scan", "unproven", "stale_proof", "open", "unjudged", "needs_human", "dismissed"] as const;
@@ -39,6 +41,8 @@ export interface Gate {
   unexplained_changes: string[];
   /** Deleted tests, dropped assertions and new suppressions. */
   weakened_checks: string[];
+  /** The last time the application was started and tried. Null when it never was, or when only a change is judged. */
+  rehearsal: Rehearsal | null;
   /** Changed lines that no proof needs. Told, but not held against the gate. */
   untested_lines: string[];
 }
@@ -200,6 +204,24 @@ export function checkGate(root: string, git: Git | null, ledger: Ledger): Gate {
     const unread = [...unseen].filter((rel) => changed.has(rel)).sort();
     if (unread.length > 0) gaps.push(`${unread.length} changed file(s) could not be scanned, because they are too large or look generated. Read them yourself: ${unread.slice(0, 10).join(", ")}.`);
   } else if (current.incomplete) gaps.push(`The scan did not cover everything: ${current.incomplete}.`);
+  // A pull request is judged by its findings. Whether the whole application is ready is asked where the work is done.
+  const rehearsal = baseTree || !git ? null : ledger.record("rehearsal", rehearsalSchema);
+  if (!baseTree && git) {
+    const fresh = rehearsal !== null && rehearsal.code === codeHash(root, git);
+    if (rehearsal && fresh) {
+      const named = (result: string) => rehearsal.checks.filter((c) => c.result === result);
+      for (const c of named("fail")) blockers.push(`rehearsal: ${CHECKS[c.check].toLowerCase()}: no. ${c.detail}`);
+      if (named("accepted").length > 0) gaps.push(`A person has to confirm what the rehearsal found: ${named("accepted").map((c) => c.detail).join(" ")}`);
+      if (named("unknown").length > 0) gaps.push(`The rehearsal could not decide: ${named("unknown").map((c) => `${c.check} (${c.detail.replace(/\.$/, "")})`).join("; ")}.`);
+    } else if (rehearsal) gaps.push("The code changed after the last rehearsal. Run rehearse_deploy again.");
+    else if (current.suggested_tier >= 2) gaps.push("The application was never started and tried. Run rehearse_deploy.");
+    const audit = ledger.record("audit", auditSchema);
+    if (audit || current.suggested_tier >= 2) {
+      const units = unitsOf(root, git);
+      const open = openQuestions(audit ?? {}, units);
+      if (open.length > 0) gaps.push(`${open.length} of ${units.length} parts of the code have open questions. Call audit for the next ones.`);
+    }
+  }
   const unproven = findings.filter((f) => f.state === "unproven" && !f.blocks).length;
   if (unproven) gaps.push(`${unproven} fix(es) have no proof.`);
   if (counts.open && !blockers.some((b) => b.endsWith("still open"))) gaps.push(`${counts.open} finding(s) of medium or low severity are open.`);
@@ -209,7 +231,7 @@ export function checkGate(root: string, git: Git | null, ledger: Ledger): Gate {
   if (findings.length === 0 && !baseTree) gaps.push("Nothing is recorded. An empty ledger is not evidence of a healthy project.");
   return {
     gate: blockers.length > 0 ? "blocked" : gaps.length > 0 ? "incomplete" : "passed",
-    counts, blockers, gaps, findings, existing, unexplained_changes: unexplained.sort(), weakened_checks: weakened, untested_lines: untestedLines(root, all),
+    rehearsal, counts, blockers, gaps, findings, existing, unexplained_changes: unexplained.sort(), weakened_checks: weakened, untested_lines: untestedLines(root, all),
   };
 }
 
@@ -220,6 +242,7 @@ export function evidenceTable(gate: Gate, limit = Infinity): string {
   const rows = shown.slice(0, limit).map((f) => `| ${f.id} | ${f.severity} | ${cell(f.files.join(", "))} | ${f.state.replaceAll("_", " ")} | ${cell(f.note)} |`);
   const more = shown.length > limit ? ["", `${shown.length - limit} more findings are not shown.`] : [];
   const older = gate.existing > 0 ? ["", `${gate.existing} finding(s) and candidate(s) were there before this change and are not judged here.`] : [];
+  const tried = gate.rehearsal ? ["", `Started and tried on ${gate.rehearsal.platform}, ${gate.rehearsal.at.slice(0, 10)}:`, "", "| Check | Result | What was seen |", "|---|---|---|", ...gate.rehearsal.checks.map((c) => `| ${CHECKS[c.check]} | ${c.result} | ${cell(c.detail)} |`)] : [];
   const untested = gate.untested_lines.length > 0 ? ["", `Changed lines that no proof needs: ${cell(gate.untested_lines.slice(0, 20).join(", "))}${gate.untested_lines.length > 20 ? ` and ${gate.untested_lines.length - 20} more` : ""}.`] : [];
-  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows, ...more, ...older, ...untested].join("\n");
+  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows, ...more, ...older, ...tried, ...untested].join("\n");
 }

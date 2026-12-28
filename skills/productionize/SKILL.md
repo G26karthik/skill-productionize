@@ -3,7 +3,7 @@ name: productionize
 description: Makes existing code safe to run for real users, from a small CLI to a service at very large scale. Finds defects that cause outages, data loss, breaches or silent errors, fixes the ones that are safe to fix, proves each fix by running it, and reports what still needs a human. Use when asked to productionize, harden or launch-check a codebase, or for a production readiness review. Not for new features or restyling.
 license: MIT
 metadata:
-  version: "3.3.0"
+  version: "4.0.0"
 ---
 
 # productionize
@@ -17,12 +17,13 @@ shown to work, or listed for a human with the reason. A file with no findings is
 file: leave it untouched. If the user asked only for an audit or review, do steps 1, 2 and 5 and
 edit nothing.
 
-**If the productionize MCP tools are available, use them for what they do better than you.** `scan_repo`
-before you change anything: it saves the starting point. `record_finding` for the list of findings.
-`prove_fix` once per test file with all its claims, after your last edit. It also names changed lines that no test needs. `check_gate` before you report, and put its
-evidence table in the report. If the project has other scanners, import their SARIF results with the
-server's command line: `node <plugin folder>/mcp/dist/productionize.mjs import <file>`. If the user wants nothing changed, call `scan_repo` with `record` off. The scan is a list of places to read, not the audit: most serious
-defects are not patterns. If a tool is missing or refuses, do the step yourself and say so.
+**If the productionize MCP tools are available, let them do what they do better than you.** `scan_repo` before you
+change anything: it saves the starting point. `audit` gives you the code part by part with questions, until nothing is
+left out; look for defects that no question names too. For anything that runs as a server, `rehearse_deploy` before you fix: it starts the application and shows
+what breaks. `record_finding` for the list of findings. `prove_fix` once per test file with all its claims, after your last edit; it also names changed lines that no test needs.
+Then `rehearse_deploy` again, and `check_gate` before you report, with its evidence table in the report. If the project has other scanners, import their SARIF results with the
+server's command line: `node <plugin folder>/mcp/dist/productionize.mjs import <file>`. If the user wants nothing changed, call `scan_repo` with `record` off.
+If a tool is missing or refuses, do the step yourself and say so.
 
 ## 1. Scope
 

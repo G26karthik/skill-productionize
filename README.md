@@ -6,7 +6,8 @@
 Makes existing code safe to run for real users. An agent skill finds and fixes the defects that cause outages, data loss,
 breaches and silent errors. An MCP server then **proves each fix by machine**: it runs the test on two copies of your project,
 with and without the fix, and accepts it only if the test fails in one and passes in the other. It then takes the fix apart and names
-changed lines that no test needs. Works for JavaScript, TypeScript, Python, Go, Rust, Java, Kotlin, C#, PHP and Ruby ([test tools](docs/mcp.md#languages)).
+changed lines that no test needs. It also **starts your application and tries to break it**: wrong input, a second user, a payment sent five times at once,
+a service that hangs, a restart, the next migration, the way back to the old version. Works for JavaScript, TypeScript, Python, Go, Rust, Java, Kotlin, C#, PHP and Ruby ([test tools](docs/mcp.md#languages)).
 
 In a pull request it judges only what the change touches, so it can be switched on in an old project ([GitHub action](docs/mcp.md#in-ci)).
 
@@ -61,6 +62,8 @@ Commit your work first, so that you can review the result as one diff. Your agen
 |---|---|
 | `scan_repo` | Saves the starting point and lists places to read, from 14 precise rules |
 | `record_finding` | Saves each decision as a small file in the repo, so that any session can carry on |
+| `audit` | Hands out the code part by part, with the questions that fit it, until every part has an answer |
+| `rehearse_deploy` | Starts the application from a clean copy and tries to break it, 20 checks, after you allow it |
 | `prove_fix` | Runs a test with and without the fix, twice each, after you allow it |
 | `check_gate` | Lists what is open, unproven, stale or unexplained, and any weakened tests |
 | `estimate_load` | Does the arithmetic from users to requests, connections and storage, and marks every guess |
@@ -73,7 +76,7 @@ The agent cannot mark its own work as proven, and the gate never says "ready". T
 
 - The server is one Node process on your machine. It makes no network calls and collects no data.
 - It reads your project, runs read-only `git` commands, and writes only to `.productionize/` in your project and to temporary copies.
-- `prove_fix` runs your project's own tests, and only after you say yes or start the server with `--allow-run`. Those tests can do whatever your code does, including use the
+- `prove_fix` runs your project's own tests and `rehearse_deploy` starts your application, from a temporary copy and with test settings, and only after you say yes or start the server with `--allow-run`. They can do whatever your code does, including use the
   network, so approve it only for projects you would run anyway.
 - `mcp/dist/productionize.mjs` is built from `mcp/src/` and is not minified. CI fails if the two differ.
 - The sample projects in `evals/` have security holes on purpose, to test the skill. Nothing in the plugin runs them. Do not deploy them.

@@ -7,8 +7,8 @@ var __export = (target, all2) => {
 };
 
 // src/main.ts
-import { appendFileSync, lstatSync as lstatSync6, mkdirSync as mkdirSync3, readFileSync as readFileSync7, realpathSync as realpathSync4, rmSync as rmSync4, statSync as statSync2, writeFileSync as writeFileSync5 } from "node:fs";
-import { dirname as dirname4, join as join9, resolve as resolve2 } from "node:path";
+import { appendFileSync, lstatSync as lstatSync7, mkdirSync as mkdirSync4, readFileSync as readFileSync8, realpathSync as realpathSync5, rmSync as rmSync5, statSync as statSync2, writeFileSync as writeFileSync6 } from "node:fs";
+import { dirname as dirname5, join as join11, resolve as resolve3 } from "node:path";
 import { parseArgs } from "node:util";
 
 // node_modules/@modelcontextprotocol/server/dist/chunk-DW13PfO2.mjs
@@ -5122,7 +5122,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve3) {
+function isRecursive(inst, stack, resolve4) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -5132,26 +5132,26 @@ function isRecursive(inst, stack, resolve3) {
   let result = NONE;
   const check2 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve3);
-      if (answer > result)
-        result = answer;
+      const answer2 = isRecursive(child, stack, resolve4);
+      if (answer2 > result)
+        result = answer2;
     }
   };
   const shape = (sh, spread) => {
-    let answer = NONE;
+    let answer2 = NONE;
     for (const key of Reflect.ownKeys(sh)) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve3) : NONE;
-      if (child > answer)
-        answer = child;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve4) : NONE;
+      if (child > answer2)
+        answer2 = child;
     }
-    return answer;
+    return answer2;
   };
-  const merge2 = (answer) => {
-    if (answer > result)
-      result = answer;
+  const merge2 = (answer2) => {
+    if (answer2 > result)
+      result = answer2;
   };
   const def = inst._zod.def;
   const kind = def.type;
@@ -5207,7 +5207,7 @@ function isRecursive(inst, stack, resolve3) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve3 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve4 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -5254,10 +5254,10 @@ function isRecursive(inst, stack, resolve3) {
   stack.delete(inst);
   return settle(inst, result);
 }
-function settle(inst, answer) {
-  if (answer !== ASSUMED)
-    recursive.set(inst, answer === PROVEN);
-  return answer;
+function settle(inst, answer2) {
+  if (answer2 !== ASSUMED)
+    recursive.set(inst, answer2 === PROVEN);
+  return answer2;
 }
 function isRecursiveSchema(inst) {
   return isRecursive(inst, /* @__PURE__ */ new Set(), true) !== NONE;
@@ -7952,8 +7952,8 @@ var error20 = () => {
       case "invalid_union":
         return "\u05E7\u05DC\u05D8 \u05DC\u05D0 \u05EA\u05E7\u05D9\u05DF";
       case "invalid_element": {
-        const place = withDefinite(issue2.origin ?? "array");
-        return `\u05E2\u05E8\u05DA \u05DC\u05D0 \u05EA\u05E7\u05D9\u05DF \u05D1${place}`;
+        const place2 = withDefinite(issue2.origin ?? "array");
+        return `\u05E2\u05E8\u05DA \u05DC\u05D0 \u05EA\u05E7\u05D9\u05DF \u05D1${place2}`;
       }
       default:
         return `\u05E7\u05DC\u05D8 \u05DC\u05D0 \u05EA\u05E7\u05D9\u05DF`;
@@ -9410,11 +9410,11 @@ var capitalizeFirstCharacter = (text2) => {
 };
 function getUnitTypeFromNumber(number4) {
   const abs = Math.abs(number4);
-  const last = abs % 10;
-  const last2 = abs % 100;
-  if (last2 >= 11 && last2 <= 19 || last === 0)
+  const last2 = abs % 10;
+  const last22 = abs % 100;
+  if (last22 >= 11 && last22 <= 19 || last2 === 0)
     return "many";
-  if (last === 1)
+  if (last2 === 1)
     return "one";
   return "few";
 }
@@ -25022,14 +25022,14 @@ function inputRequiredRoundsExceededMessage(method, maxRounds) {
   return `Multi-round-trip request '${method}' still required input after ${maxRounds} rounds (inputRequired.maxRounds)`;
 }
 function sleep(ms, signal) {
-  return new Promise((resolve3, reject) => {
+  return new Promise((resolve4, reject) => {
     if (signal?.aborted) {
       reject(signal.reason instanceof SdkError ? signal.reason : new SdkError(SdkErrorCode.RequestTimeout, String(signal.reason)));
       return;
     }
     const timer = setTimeout(() => {
       signal?.removeEventListener("abort", onAbort);
-      resolve3();
+      resolve4();
     }, ms);
     const onAbort = () => {
       clearTimeout(timer);
@@ -25786,7 +25786,7 @@ var Protocol = class {
     const flowStartedAt = Date.now();
     let onAbort;
     let cleanupMessageId;
-    return new Promise((resolve3, reject) => {
+    return new Promise((resolve4, reject) => {
       const earlyReject = (error62) => {
         reject(error62);
       };
@@ -25861,7 +25861,7 @@ var Protocol = class {
             return;
           }
           validateStandardSchema(resultSchema, response.result).then((parseResult) => {
-            if (parseResult.success) resolve3(parseResult.data);
+            if (parseResult.success) resolve4(parseResult.data);
             else reject(new SdkError(SdkErrorCode.InvalidResult, `Invalid result for ${request.method}: ${parseResult.error}`));
           }, reject);
           return;
@@ -25889,7 +25889,7 @@ var Protocol = class {
             type: "result",
             result: response.result
           });
-          if (options?.allowInputRequired === true) return resolve3(manualInputRequiredValue(decoded));
+          if (options?.allowInputRequired === true) return resolve4(manualInputRequiredValue(decoded));
           const flow = {
             codec: codec2,
             request,
@@ -25902,7 +25902,7 @@ var Protocol = class {
             }, resultSchema, legOptions, acceptExtensionResultTypes)
           };
           const inputRequired$1 = decoded;
-          return resolve3(runInScope(scope, () => this._resolveNonCompleteResult(inputRequired$1, flow)));
+          return resolve4(runInScope(scope, () => this._resolveNonCompleteResult(inputRequired$1, flow)));
         }
         const result = decoded.result;
         validateStandardSchema(resultSchema, result).then((parseResult) => {
@@ -25911,7 +25911,7 @@ var Protocol = class {
               type: "result",
               result: response.result
             });
-            resolve3(parseResult.data);
+            resolve4(parseResult.data);
           } else {
             const error62 = new SdkError(SdkErrorCode.InvalidResult, `Invalid result for ${request.method}: ${parseResult.error}`);
             scope?.end({
@@ -26832,15 +26832,15 @@ var PerRequestHTTPServerTransport = class {
     };
     if (isJSONRPCRequest(message)) {
       this._requestId = message.id;
-      let resolve3;
+      let resolve4;
       let reject;
       const promise2 = new Promise((promiseResolve, promiseReject) => {
-        resolve3 = promiseResolve;
+        resolve4 = promiseResolve;
         reject = promiseReject;
       });
       this._deferredResponse = {
         promise: promise2,
-        resolve: resolve3,
+        resolve: resolve4,
         reject,
         settled: false
       };
@@ -26985,10 +26985,10 @@ var PerRequestHTTPServerTransport = class {
   drained() {
     if (this.backlog() === 0) return Promise.resolve();
     if (this._drained === void 0) {
-      let resolve3;
+      let resolve4;
       this._drained = {
-        promise: new Promise((settle2) => resolve3 = settle2),
-        resolve: resolve3
+        promise: new Promise((settle2) => resolve4 = settle2),
+        resolve: resolve4
       };
     }
     return this._drained.promise;
@@ -29613,7 +29613,7 @@ var require_compile = /* @__PURE__ */ __commonJSMin(((exports) => {
     ref = (0, resolve_1.resolveUrl)(this.opts.uriResolver, baseId, ref);
     const schOrFunc = root.refs[ref];
     if (schOrFunc) return schOrFunc;
-    let _sch = resolve3.call(this, root, ref);
+    let _sch = resolve4.call(this, root, ref);
     if (_sch === void 0) {
       const schema = (_a3 = root.localRefs) === null || _a3 === void 0 ? void 0 : _a3[ref];
       const { schemaId } = this.opts;
@@ -29639,7 +29639,7 @@ var require_compile = /* @__PURE__ */ __commonJSMin(((exports) => {
   function sameSchemaEnv(s1, s2) {
     return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
   }
-  function resolve3(root, ref) {
+  function resolve4(root, ref) {
     let sch;
     while (typeof (sch = this.refs[ref]) == "string") ref = sch;
     return sch || this.schemas[ref] || resolveSchema.call(this, root, ref);
@@ -29789,9 +29789,9 @@ var require_utils = /* @__PURE__ */ __commonJSMin(((exports, module) => {
       runLength = 0;
     }
     if (bestLength < 2) return hextets.join(":");
-    const head = hextets.slice(0, bestStart).join(":");
+    const head2 = hextets.slice(0, bestStart).join(":");
     const tail = hextets.slice(bestStart + bestLength).join(":");
-    return head + "::" + tail;
+    return head2 + "::" + tail;
   }
   function normalizeIPv6Address(input2) {
     const compression = input2.indexOf("::");
@@ -29948,15 +29948,15 @@ var require_utils = /* @__PURE__ */ __commonJSMin(((exports, module) => {
   function removeDotSegmentsRelative(path2) {
     if (path2 === "" || path2[0] === "/") return removeDotSegments(path2);
     const segments = path2.split("/");
-    const last = segments.length - 1;
+    const last2 = segments.length - 1;
     const output2 = [];
     let trailingDirectory = false;
-    for (let i = 0; i <= last; i++) {
+    for (let i = 0; i <= last2; i++) {
       const segment = segments[i];
       if (segment === "." || segment === "..") {
         if (segment === "..") if (output2.length !== 0 && output2[output2.length - 1] !== "..") output2.pop();
         else output2.push("..");
-        trailingDirectory = i === last;
+        trailingDirectory = i === last2;
       } else output2.push(segment);
     }
     if (trailingDirectory && output2[output2.length - 1] !== "..") output2.push("");
@@ -30355,7 +30355,7 @@ var require_fast_uri = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     else if (typeof uri === "object") uri = parse4(serialize(uri, options), options);
     return uri;
   }
-  function resolve3(baseURI, relativeURI, options) {
+  function resolve4(baseURI, relativeURI, options) {
     const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
     const { parsed: baseParsed, malformedAuthorityOrPort: baseMalformed, malformedPercentEncoding: baseMalformedPercentEncoding, malformedSchemeSpecific: baseMalformedSchemeSpecific, malformedHost: baseMalformedHost, malformedScheme: baseMalformedScheme } = parseWithStatus(baseURI, schemelessOptions);
     const { parsed: relativeParsed, malformedAuthorityOrPort: relativeMalformed, malformedPercentEncoding: relativeMalformedPercentEncoding, malformedSchemeSpecific: relativeMalformedSchemeSpecific, malformedHost: relativeMalformedHost, malformedScheme: relativeMalformedScheme } = parseWithStatus(relativeURI, schemelessOptions);
@@ -30655,7 +30655,7 @@ var require_fast_uri = /* @__PURE__ */ __commonJSMin(((exports, module) => {
   const fastUri = {
     SCHEMES,
     normalize,
-    resolve: resolve3,
+    resolve: resolve4,
     resolveComponent,
     equal,
     serialize,
@@ -36200,7 +36200,7 @@ var StdioServerTransport = class {
   }
   send(message) {
     if (this._closed) return Promise.reject(/* @__PURE__ */ new Error("StdioServerTransport is closed"));
-    return new Promise((resolve3, reject) => {
+    return new Promise((resolve4, reject) => {
       const json2 = serializeMessage(message);
       let settled = false;
       const onError = (error62) => {
@@ -36215,14 +36215,14 @@ var StdioServerTransport = class {
         settled = true;
         this._stdout.off("error", onError);
         this._stdout.off("drain", onDrain);
-        resolve3();
+        resolve4();
       };
       this._stdout.once("error", onError);
       if (this._stdout.write(json2)) {
         if (settled) return;
         settled = true;
         this._stdout.off("error", onError);
-        resolve3();
+        resolve4();
       } else if (!settled) this._stdout.once("drain", onDrain);
     });
   }
@@ -36276,14 +36276,14 @@ var StdioConnectionChannel = class {
   */
   async whenRequestsAnswered(timeoutMs) {
     if (this._closed || this._pendingRequests.size === 0) return true;
-    return await new Promise((resolve3) => {
+    return await new Promise((resolve4) => {
       const waiter = () => {
         clearTimeout(timer);
-        resolve3(true);
+        resolve4(true);
       };
       const timer = setTimeout(() => {
         this._drainWaiters = this._drainWaiters.filter((pending) => pending !== waiter);
-        resolve3(false);
+        resolve4(false);
       }, timeoutMs);
       this._drainWaiters.push(waiter);
     });
@@ -36628,7 +36628,7 @@ function toError(value) {
 // package.json
 var package_default = {
   name: "productionize-mcp",
-  version: "3.3.0",
+  version: "4.0.0",
   private: true,
   type: "module",
   license: "MIT",
@@ -36655,8 +36655,8 @@ var package_default = {
 };
 
 // src/gate.ts
-import { existsSync, lstatSync as lstatSync3, readFileSync as readFileSync3 } from "node:fs";
-import { join as join3 } from "node:path";
+import { existsSync as existsSync4, lstatSync as lstatSync6, readFileSync as readFileSync7 } from "node:fs";
+import { join as join9 } from "node:path";
 
 // src/git.ts
 import { execFileSync } from "node:child_process";
@@ -36965,10 +36965,10 @@ var calls = (file2, name, test) => all(file2.bare, name).flatMap((match) => {
   return args !== null && test(file2.code.slice(open2 + 1, open2 + 1 + args.length), args) ? [match.index] : [];
 });
 var MODEL_CALL = /messages\.(create|stream)|completions\.create|responses\.create|generate_?[cC]ontent|generateText|streamText|\binvoke\(|\bmodel\(/;
-function loopBody(file2, start, head) {
-  const from = start + head.length;
+function loopBody(file2, start, head2) {
+  const from = start + head2.length;
   const near = file2.bare.slice(from, from + 1200);
-  if (file2.language !== "py") return head.endsWith("{") && between(file2.bare, from - 1)?.slice(0, 1200) || near;
+  if (file2.language !== "py") return head2.endsWith("{") && between(file2.bare, from - 1)?.slice(0, 1200) || near;
   const indent = start - (file2.bare.lastIndexOf("\n", start) + 1);
   const end = near.search(new RegExp("\\n[ \\t]{0," + indent + "}[^\\s]"));
   return end === -1 ? near : near.slice(0, end);
@@ -37530,6 +37530,14 @@ var Ledger = class {
     this.#write(this.#dir(), "run.json", JSON.stringify(start, null, 2) + "\n");
     return start;
   }
+  /** A record of its own, such as the rehearsal. Null when there is none. */
+  record(name, schema) {
+    const path2 = join2(this.#root, DIR, name + ".json");
+    return lstatSync2(path2, { throwIfNoEntry: false }) ? this.#read(path2, schema) : null;
+  }
+  keep(name, data) {
+    this.#write(this.#dir(), name + ".json", JSON.stringify(data, null, 1) + "\n");
+  }
   hasStart() {
     return this.#base !== void 0 || lstatSync2(join2(this.#root, DIR, "run.json"), { throwIfNoEntry: false }) !== void 0;
   }
@@ -37629,8 +37637,8 @@ function scan(root, git, folder = "", first) {
     result.matches.set(id, match);
     result.candidates.push({ id, rule: match.rule.id, title: match.rule.title, severity: match.rule.severity, file: match.path, line: match.line });
   }
-  const order = { critical: 0, high: 1, medium: 2, low: 3 };
-  result.candidates.sort((a, b) => order[a.severity] - order[b.severity] || a.file.localeCompare(b.file) || a.line - b.line);
+  const order2 = { critical: 0, high: 1, medium: 2, low: 3 };
+  result.candidates.sort((a, b) => order2[a.severity] - order2[b.severity] || a.file.localeCompare(b.file) || a.line - b.line);
   if (!first && result.candidates.length > MAX_CANDIDATES) {
     result.candidates.length = MAX_CANDIDATES;
     result.incomplete ??= `more than ${MAX_CANDIDATES} candidates; scan one folder at a time with path`;
@@ -37660,222 +37668,234 @@ function recordCandidates(ledger, result) {
   return fresh.length;
 }
 
-// src/gate.ts
-var STATES = ["proven", "settled_by_scan", "unproven", "stale_proof", "open", "unjudged", "needs_human", "dismissed"];
-var MAX_COMPARED = 5 * 1024 * 1024;
-var SUPPRESSION = /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo|only)\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
-var SKIPPED = /\b(?:skip|todo):\s*true\b/;
-var ASSERTION = /\b[aA]ssert\w*\b|\bt\.(?:Error|Fatal)f?\(|\.Should\(|\bmust_\w+|\bexpect\s*\(|\brequire\.\w+\(/g;
-function judge(finding, live, root) {
-  const { proof, status } = finding;
-  if (status === "dismissed") return ["dismissed", finding.reason ?? ""];
-  if (status === "needs_human") return ["needs_human", finding.recommendation ?? finding.reason ?? ""];
-  if (proof?.result === "proven") {
-    return isFresh(root, proof) ? ["proven", `${proof.test_file}: ${proof.test_name}`] : ["stale_proof", "The code or the test changed after the proof. Run prove_fix again."];
-  }
-  const rule = finding.rule ? ruleById.get(finding.rule) : void 0;
-  if (finding.source === "scan" && !live.has(finding.id)) {
-    if (rule?.scanSettles && finding.files.some((rel) => existsSync(join3(root, rel)))) return ["settled_by_scan", "The defect was the pattern itself, and it is gone."];
-    if (status !== "fixed_unproven") return ["unproven", "The pattern is gone, but nothing shows that the behaviour is right."];
-  }
-  if (status === "fixed_unproven") return ["unproven", [finding.reason, proof && `Last proof attempt: ${proof.detail}`].filter(Boolean).join(" ")];
-  if (status === "candidate") return ["unjudged", "Read the code, then record it as open, needs_human or dismissed."];
-  return ["open", proof ? `Last proof attempt: ${proof.detail}` : ""];
-}
-var recordPath = (id) => `.productionize/findings/${id}.json`;
-function changedFiles(root, files, tree) {
-  return files.filter((rel) => {
-    const stat = lstatSync3(join3(root, rel), { throwIfNoEntry: false });
-    const blob = tree.get(rel);
-    return stat?.isFile() && (!blob || stat.size <= MAX_COMPARED && !sameAsBlob(readFileSync3(join3(root, rel)), blob));
-  });
-}
-function isCarried(root, tree, id) {
-  const blob = tree.get(recordPath(id));
-  return blob !== void 0 && sameAsBlob(readFileSync3(join3(root, recordPath(id))), blob);
-}
-var BLOCKS = {
-  open: "still open",
-  needs_human: "waits for a person",
-  dismissed: "was dismissed; a person should confirm that"
+// src/audit.ts
+var QUESTIONS = {
+  input: "What arrives here that the code does not expect: missing, wrong type, negative, huge, a path, an address?",
+  access: "May this caller touch this particular object? Check every ID that comes from outside, also in bodies and queries.",
+  failure: "What happens when a call here fails or hangs? Does anything report success after a failure?",
+  twice: "What if this runs twice, or two callers run it at the same moment? Is there a record if the outcome is unknown?",
+  growth: "What grows without a limit: a query, a list, a queue, a cache, a loop, a retry?",
+  exposure: "What leaks: secrets with a default, error text, logs, data shown as a page?",
+  rollout: "Do the old and the new version, and existing data, survive this? What does a second run do?",
+  lifecycle: "Does it stop with a clear message when a setting is missing, become ready only when it can work, and finish its work when it is stopped?"
 };
-function checkGate(root, git, ledger) {
-  const all2 = ledger.all();
-  const baseTree = git && ledger.base ? git.tree(ledger.base) : void 0;
-  const renames = baseTree ? git.renames(ledger.base) : /* @__PURE__ */ new Map();
-  const files = listFiles(root, git);
-  const changed = baseTree && new Set(changedFiles(root, files, baseTree));
-  const current = scan(root, git, "", changed);
-  const live = new Set(current.matches.keys());
-  const unseen = new Set(current.unread);
-  for (const finding of all2) if (finding.files.some((rel) => unseen.has(rel))) live.add(finding.id);
-  const before = /* @__PURE__ */ new Map();
-  const wasThere = (rel, id) => {
-    if (changed && !changed.has(rel)) return true;
-    const blob = baseTree?.get(rel) ?? baseTree?.get(renames.get(rel) ?? "");
-    if (!blob) return false;
-    if (!before.has(rel)) before.set(rel, candidateIds(rel, git.blob(blob).toString("utf8")));
-    return before.get(rel).has(id);
-  };
-  const isOld = (finding) => isCarried(root, baseTree, finding.id) || finding.status === "candidate" && wasThere(finding.files[0], finding.id);
-  const recorded = baseTree ? all2.filter((finding) => !isOld(finding)) : all2;
-  let existing = all2.length - recorded.length;
-  const findings = recorded.map((finding) => {
-    const [state, note] = judge(finding, live, root);
-    const { id, title, severity: severity2, files: files2, line, trigger, outcome } = finding;
-    return { id, title, severity: severity2, state, files: files2, ...line && { line }, note, trigger, outcome, advice: finding.rule && ruleById.get(finding.rule)?.fix };
+var signs = [
+  // requests from outside
+  [["input", "access", "exposure"], /\b(?:app|router|route|server|api|fastify|blueprint|bp|r|mux|e)\.(?:get|post|put|patch|delete|all|use|route|handle|handlefunc)\s*\(|@\w*(?:route|get|post|put|patch|delete|requestmapping|controller)\b|\bdo_(?:GET|POST|PUT|DELETE)\b|createServer|pathname|HandleFunc|urlpatterns|\breq(?:uest)?\.(?:body|query|params|headers|url|json|form|args|files)|\brouter\b|APIRouter|resources?\s+:/i],
+  [["input"], /JSON\.parse|json\.loads?|parseInt|\bint\(|Number\(|argv|argparse|readFile|\bopen\(|yaml\.|csv\b|Unmarshal|Deserialize/],
+  // calls to others
+  [["failure", "twice"], /\bfetch\s*\(|axios|requests\.|httpx|urlopen|http\.(?:Get|Post|request|Client)|\bgot\(|HttpClient|RestTemplate|smtp|sendMail|boto3|S3Client|\bredis|amqp|kafka|subprocess|exec(?:File|Sync)?\(|spawn\(/i],
+  // stored data
+  [["twice", "growth", "access"], /\bSELECT\b[\s\S]{0,200}\bFROM\b|\.(?:findMany|findAll|find|query|execute|prepare|filter|objects)\s*\(/i],
+  [["twice", "failure"], /\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b|\.(?:save|create|update|insert|upsert|delete|remove|commit)\s*\(|writeFile|unlink|rename|os\.(?:remove|replace)/i],
+  [["growth", "failure"], /setInterval|while\s*(?:\(\s*)?(?:true|True|1)\b|\bcron|schedule|\bworker\b|@\w*task|celery|queue|goroutine|\bgo\s+func|Map\(\)|lru_cache|cache/i],
+  [["lifecycle", "exposure"], /process\.env|os\.environ|getenv|Getenv|System\.getenv|\.listen\s*\(|serve_forever|ListenAndServe|SIGTERM|signal\.|__main__/]
+];
+var MAX_LINES = 300;
+function unitsOf(root, git, folder = "") {
+  return listFiles(root, git).filter((rel) => isSource(rel) && !isTest(rel) && (!folder || rel === folder || rel.startsWith(folder.replace(/\/$/, "") + "/"))).flatMap((rel) => {
+    const language = languageOf(rel);
+    if (language === "other" || language === "yaml") return [];
+    const file2 = readSource(root, rel);
+    if ("skipped" in file2) return [];
+    const { code } = mask(file2.text, language);
+    const lines = code.split("\n");
+    if (!/\S/.test(code)) return [];
+    const units = [];
+    for (let from = 0; from < lines.length; from += MAX_LINES) {
+      const part = lines.slice(from, from + MAX_LINES);
+      const unit = look(rel, language, part, from);
+      if (unit) units.push(unit);
+    }
+    return units;
   });
-  const allIds = new Set(all2.map((finding) => finding.id));
-  const known = new Set([...recorded, ...all2.filter((finding) => finding.status === "dismissed")].map((finding) => finding.id));
-  for (const { id, title, severity: severity2, file: file2, line } of current.candidates) {
-    if (known.has(id)) continue;
-    if (wasThere(file2, id)) existing += allIds.has(id) ? 0 : 1;
-    else {
-      const { risk, fix } = current.matches.get(id).rule;
-      findings.push({ id, title, severity: severity2, state: "unjudged", files: [file2], line, note: baseTree ? `New in this change, line ${line}.` : `New since the last scan_repo, line ${line}.`, trigger: "Found by a pattern. Not judged yet.", outcome: risk, advice: fix });
-    }
-  }
-  const serious = (f) => f.severity === "critical" || f.severity === "high";
-  for (const f of findings) {
-    if (f.state === "unjudged") f.blocks = `is not judged yet (${f.files[0]})`;
-    else if (f.state === "stale_proof") f.blocks = "changed after it was proven";
-    else if (f.state === "unproven" && baseTree && serious(f)) f.blocks = `is ${f.severity} and its fix has no proof`;
-    else if (BLOCKS[f.state] && serious(f)) f.blocks = f.state === "needs_human" ? `is ${f.severity} and waits for a person` : `is ${f.severity} and ${BLOCKS[f.state]}`;
-  }
-  const unexplained = [];
-  const weakened = [];
-  const deleted = [];
-  const gaps = [];
-  if (!git) gaps.push("This is not a git repository, so changes and tests could not be compared with the start.");
-  else if (!ledger.hasStart()) gaps.push("No starting point was recorded, so changes could not be checked. Run scan_repo before changing code.");
-  else {
-    const start = ledger.start(git, files);
-    const tree = git.tree(start.base);
-    if (baseTree) {
-      for (const path2 of baseTree.keys()) {
-        const id = /^\.productionize\/findings\/([^/]+)\.json$/.exec(path2)?.[1];
-        if (id && !allIds.has(id)) deleted.push(`${id}: finding deleted`);
-      }
-    }
-    const explained = new Set(recorded.filter((f) => f.status !== "candidate").flatMap((f) => [...f.files, f.proof?.test_file ?? ""]));
-    const moved = new Set(renames.values());
-    for (const rel of /* @__PURE__ */ new Set([...files, ...tree.keys()])) {
-      if (rel.startsWith(".productionize/") || rel === "PRODUCTION_CHANGES.md") continue;
-      const stat = lstatSync3(join3(root, rel), { throwIfNoEntry: false });
-      if (stat && (!stat.isFile() || stat.size > MAX_COMPARED || changed && !changed.has(rel))) continue;
-      const now = stat ? readFileSync3(join3(root, rel)) : null;
-      const from = renames.get(rel);
-      const original = ledger.original(git, start, tree, from && !tree.has(rel) ? from : rel);
-      if ((now && hashOf(now)) === (original && hashOf(original))) continue;
-      if (!explained.has(rel) && !isTest(rel)) unexplained.push(rel);
-      if (!now) {
-        if (isTest(rel) && !moved.has(rel)) weakened.push(`${rel}: test file deleted`);
-        continue;
-      }
-      if (languageOf(rel) === "other" || !isSource(rel)) continue;
-      const before2 = original?.toString("utf8") ?? "";
-      const after = now.toString("utf8");
-      const old = new Set(before2.split(/\r?\n/).map((line) => line.trim()));
-      after.split(/\r?\n/).forEach((line, index) => {
-        if ((SUPPRESSION.test(line) || isTest(rel) && SKIPPED.test(line)) && !old.has(line.trim())) weakened.push(`${rel}:${index + 1}: new skip or suppression`);
-      });
-      const count = (text2) => mask(text2, languageOf(rel)).bare.match(ASSERTION)?.length ?? 0;
-      const lost = isTest(rel) ? count(before2) - count(after) : 0;
-      if (lost > 0) weakened.push(`${rel}: ${lost} fewer assertions`);
-    }
-  }
-  const counts = {};
-  for (const { state } of findings) counts[state] = (counts[state] ?? 0) + 1;
-  const guarded = new Set(all2.flatMap((f) => f.proof ? [f.proof.test_file] : []));
-  for (const [to, from] of renames) if (guarded.has(from)) guarded.add(to);
-  const isGuarded = (item) => !baseTree || guarded.has(item.slice(0, item.search(/:(?:\d+)?(?::|\s)/)));
-  const remarks = weakened.filter((item) => !isGuarded(item));
-  const order = ["unjudged", "stale_proof", "unproven", "open", "needs_human", "dismissed"];
-  const blockers = [
-    ...order.flatMap((state) => findings.filter((f) => f.state === state && f.blocks).map((f) => `${f.id} ${f.blocks}`)),
-    ...weakened.filter(isGuarded),
-    ...deleted
-  ];
-  if (changed) {
-    const unread = [...unseen].filter((rel) => changed.has(rel)).sort();
-    if (unread.length > 0) gaps.push(`${unread.length} changed file(s) could not be scanned, because they are too large or look generated. Read them yourself: ${unread.slice(0, 10).join(", ")}.`);
-  } else if (current.incomplete) gaps.push(`The scan did not cover everything: ${current.incomplete}.`);
-  const unproven = findings.filter((f) => f.state === "unproven" && !f.blocks).length;
-  if (unproven) gaps.push(`${unproven} fix(es) have no proof.`);
-  if (counts.open && !blockers.some((b) => b.endsWith("still open"))) gaps.push(`${counts.open} finding(s) of medium or low severity are open.`);
-  if (remarks.length > 0) gaps.push(`${remarks.length} test or check got weaker: ${remarks.slice(0, 5).join("; ")}.`);
-  if (unexplained.length > 0 && !baseTree) gaps.push(`${unexplained.length} changed file(s) belong to no finding.`);
-  if (findings.length === 0 && !baseTree) gaps.push("Nothing is recorded. An empty ledger is not evidence of a healthy project.");
-  return {
-    gate: blockers.length > 0 ? "blocked" : gaps.length > 0 ? "incomplete" : "passed",
-    counts,
-    blockers,
-    gaps,
-    findings,
-    existing,
-    unexplained_changes: unexplained.sort(),
-    weakened_checks: weakened,
-    untested_lines: untestedLines(root, all2)
-  };
 }
-function evidenceTable(gate, limit = Infinity) {
-  const cell = (text2) => text2.replace(/\s+/g, " ").replaceAll("|", "\\|");
-  const shown = [...gate.findings.filter((f) => f.state !== "unjudged"), ...gate.findings.filter((f) => f.state === "unjudged")];
-  const rows = shown.slice(0, limit).map((f) => `| ${f.id} | ${f.severity} | ${cell(f.files.join(", "))} | ${f.state.replaceAll("_", " ")} | ${cell(f.note)} |`);
-  const more = shown.length > limit ? ["", `${shown.length - limit} more findings are not shown.`] : [];
-  const older = gate.existing > 0 ? ["", `${gate.existing} finding(s) and candidate(s) were there before this change and are not judged here.`] : [];
-  const untested = gate.untested_lines.length > 0 ? ["", `Changed lines that no proof needs: ${cell(gate.untested_lines.slice(0, 20).join(", "))}${gate.untested_lines.length > 20 ? ` and ${gate.untested_lines.length - 20} more` : ""}.`] : [];
-  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows, ...more, ...older, ...untested].join("\n");
+function look(file2, language, part, from) {
+  const questions = /* @__PURE__ */ new Set();
+  const at = /* @__PURE__ */ new Set();
+  if (language === "sql" || /migrat/i.test(file2)) questions.add("rollout");
+  if (language !== "sql") {
+    part.forEach((line, index) => {
+      for (const [asked, sign] of signs) {
+        if (!sign.test(line)) continue;
+        for (const question of asked) questions.add(question);
+        at.add(from + index + 1);
+      }
+    });
+  }
+  if (questions.size === 0) return null;
+  return { file: file2, from: from + 1, to: from + part.length, questions: Object.keys(QUESTIONS).filter((q) => questions.has(q)), look_at: [...at].slice(0, 25) };
+}
+var answerSchema = external_exports.object({
+  file: external_exports.string().max(500),
+  question: external_exports.enum(Object.keys(QUESTIONS)),
+  verdict: external_exports.enum(["fine", "finding"]),
+  line: external_exports.number().int().min(1).describe("The line that shows it"),
+  because: external_exports.string().min(8).max(400).optional().describe("For fine: what in that line makes it safe"),
+  finding_id: external_exports.string().regex(FINDING_ID).optional().describe("For finding: its ID from record_finding")
+});
+var auditSchema = external_exports.record(external_exports.string(), external_exports.partialRecord(answerSchema.shape.question, answerSchema.omit({ file: true, question: true })));
+var place = (unit) => unit.from === 1 ? unit.file : `${unit.file}#${unit.from}`;
+var openQuestions = (audit, units) => units.flatMap((unit) => {
+  const questions = unit.questions.filter((question) => audit[place(unit)]?.[question] === void 0);
+  return questions.length > 0 ? [{ ...unit, questions }] : [];
+});
+function answer(root, ledger, audit, units, answers) {
+  const known = new Set(ledger.all().map((finding) => finding.id));
+  const next = structuredClone(audit);
+  for (const { file: file2, question, ...rest } of answers) {
+    const own2 = units.filter((unit) => unit.file === file2);
+    if (own2.length === 0) throw new UserError(`${file2} is not on the list. Use the file names that audit gave.`);
+    const source = readSource(root, file2);
+    const lines = "text" in source ? source.text.split("\n") : [];
+    if (!lines[rest.line - 1]?.trim()) throw new UserError(`${file2} has nothing on line ${rest.line} (question ${question}). Read the file and give the line that answers it.`);
+    if (rest.verdict === "fine" && !rest.because) throw new UserError(`${file2}, ${question}: say what in line ${rest.line} makes it safe.`);
+    if (rest.verdict === "finding" && !(rest.finding_id && known.has(rest.finding_id))) throw new UserError(`${file2}, ${question}: record the finding first, then give its ID.`);
+    const part = own2.find((unit) => rest.line >= unit.from && rest.line <= unit.to);
+    if (!part) throw new UserError(`Line ${rest.line} of ${file2} is in a part without questions.`);
+    (next[place(part)] ??= {})[question] = rest;
+  }
+  return next;
 }
 
-// src/github.ts
-var escape2 = (text2) => text2.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
-var property = (text2) => escape2(text2).replaceAll(":", "%3A").replaceAll(",", "%2C");
-function annotations(gate, prefix = "") {
-  const remark = (f) => "::" + (f.blocks ? "error" : "warning") + " file=" + property(prefix + f.files[0]) + ",line=" + (f.line ?? 1) + ",title=" + property(f.title) + "::" + escape2([f.outcome, f.advice, f.blocks ? "This finding " + f.blocks + "." : f.note].filter(Boolean).join(" ").replace(/\s+/g, " "));
-  const shown = gate.findings.filter((f) => f.blocks || f.state === "open" || f.state === "unproven");
-  const told = new Set(shown.map((f) => f.id + " " + f.blocks));
-  return [
-    ...shown.map(remark),
-    ...gate.blockers.filter((b) => !told.has(b)).map((b) => "::error title=Productionize::" + escape2(b)),
-    ...gate.gaps.map((g) => "::warning title=Productionize::" + escape2(g))
-  ];
+// src/rehearse.ts
+import { createHash as createHash4 } from "node:crypto";
+import { existsSync as existsSync3, lstatSync as lstatSync5, mkdirSync as mkdirSync3, mkdtempSync as mkdtempSync2, readFileSync as readFileSync6, realpathSync as realpathSync4, rmSync as rmSync4, unlinkSync as unlinkSync2, writeFileSync as writeFileSync5 } from "node:fs";
+import { tmpdir as tmpdir2 } from "node:os";
+import { dirname as dirname4, join as join8, posix as posix4 } from "node:path";
+import { connect as connect2 } from "node:net";
+
+// src/http.ts
+import { createServer, request as httpRequest } from "node:http";
+import { connect, createServer as createTcp } from "node:net";
+function send(port, call, timeoutMs) {
+  const began = Date.now();
+  return new Promise((resolve4) => {
+    const request = httpRequest({ host: "127.0.0.1", port, method: call.method, path: call.path, agent: false, headers: { ...call.body !== void 0 && { "content-type": "application/json", "content-length": String(Buffer.byteLength(call.body)) }, ...call.headers } }, (response) => {
+      let body = "";
+      response.on("data", (chunk) => body.length < 1e6 && (body += chunk));
+      response.on("end", () => finish({ status: response.statusCode ?? 0, body, ms: Date.now() - began }));
+      response.on("error", () => finish(null));
+    });
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    const finish = (reply) => {
+      clearTimeout(timer);
+      resolve4(reply);
+      request.destroy();
+    };
+    request.on("error", () => finish(null));
+    request.end(call.body);
+  });
 }
-function summary(gate) {
-  const line = (text2) => text2.replace(/\s+/g, " ").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  const explained = gate.findings.filter((f) => f.state !== "dismissed" && f.state !== "settled_by_scan").slice(0, 20).flatMap((f) => [
-    "",
-    "### " + line(f.title),
-    "",
-    "- **Where:** " + line(f.files.join(", ")) + (f.line ? ", line " + f.line : "") + " (" + f.severity + ", " + f.state.replaceAll("_", " ") + ")",
-    "- **What sets it off:** " + line(f.trigger),
-    "- **What goes wrong:** " + line(f.outcome),
-    ...f.advice ? ["- **What to do:** " + line(f.advice)] : [],
-    ...f.state === "proven" ? ["- **Proof:** " + line(f.note) + ". The test fails without the fix and passes with it."] : []
-  ]);
-  const list = (title, items) => items.length > 0 ? ["", title, "", ...items.slice(0, 30).map((item) => "- " + line(item))] : [];
-  return [
-    "## Productionize: " + gate.gate,
-    ...list("Blocks:", gate.blockers),
-    ...gate.counts.unjudged ? ["", "To clear a line that is not judged yet: fix it, or let your agent record a decision with the productionize server and commit `.productionize/`. A person can merge anyway, and has to when a serious finding is dismissed or has no proof."] : [],
-    ...list("Worth knowing:", gate.gaps),
-    "",
-    evidenceTable(gate),
-    ...explained,
-    ""
-  ].join("\n");
+var head = (call, port, length) => `${call.method} ${call.path} HTTP/1.1\r
+host: 127.0.0.1:${port}\r
+${Object.entries({ "content-type": "application/json", ...call.headers }).map(([name, value]) => `${name}: ${value}\r
+`).join("")}content-length: ${length}\r
+connection: close\r
+\r
+`;
+function sendInHalves(port, call, between2, timeoutMs) {
+  return new Promise((resolve4) => {
+    const body = Buffer.from(call.body ?? "");
+    const socket = connect(port, "127.0.0.1");
+    let answer2 = "";
+    const finish = () => {
+      clearTimeout(timer);
+      socket.destroy();
+      resolve4(Number(/^HTTP\/1\.\d (\d{3})/.exec(answer2)?.[1]) || null);
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    socket.on("data", (chunk) => answer2 += chunk);
+    socket.on("error", finish);
+    socket.on("close", finish);
+    socket.on("connect", () => {
+      const half = Math.floor(body.length / 2);
+      socket.write(head(call, port, body.length));
+      socket.write(body.subarray(0, half));
+      void between2().then(() => socket.writable && socket.write(body.subarray(half)));
+    });
+  });
 }
+function flood(port, call, bytes, timeoutMs) {
+  return new Promise((resolve4) => {
+    const socket = connect(port, "127.0.0.1");
+    const piece = Buffer.alloc(256 * 1024, "a");
+    let sent = 0;
+    const finish = () => {
+      clearTimeout(timer);
+      socket.destroy();
+      resolve4(Math.max(0, sent - socket.writableLength));
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    socket.on("data", finish);
+    socket.on("error", finish);
+    socket.on("close", finish);
+    const more = () => {
+      while (sent < bytes) {
+        sent += piece.length;
+        if (!socket.write(piece)) return void socket.once("drain", more);
+      }
+      setTimeout(finish, 500);
+    };
+    socket.on("connect", () => {
+      socket.write(head(call, port, bytes + 9));
+      socket.write('{"pad":"');
+      more();
+    });
+  });
+}
+async function freePort() {
+  const server = createTcp();
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address();
+  await new Promise((done) => server.close(done));
+  return port;
+}
+var Stub = class {
+  mode = "answer";
+  calls = 0;
+  /** Idempotency keys that came with the calls. Undefined for a call without one. */
+  keys = [];
+  #server;
+  port = 0;
+  constructor(status, body) {
+    this.#server = createServer((request, response) => {
+      this.calls++;
+      this.keys.push(request.headers["idempotency-key"]);
+      request.resume();
+      if (this.mode === "hang") return;
+      const fail = this.mode === "fail";
+      const answer2 = () => response.writeHead(fail ? 503 : status, { "content-type": "application/json" }).end(fail ? '{"error":"unavailable"}' : body);
+      if (this.mode === "slow") setTimeout(answer2, 400);
+      else answer2();
+    });
+  }
+  async open() {
+    await new Promise((done) => this.#server.listen(0, "127.0.0.1", done));
+    this.port = this.#server.address().port;
+    return this;
+  }
+  async close() {
+    this.#server.closeAllConnections();
+    await new Promise((done) => this.#server.close(done));
+  }
+};
+
+// src/launch.ts
+import { spawn as spawn2 } from "node:child_process";
+import { homedir as homedir3 } from "node:os";
+import { isAbsolute as isAbsolute3, join as join6 } from "node:path";
 
 // src/process.ts
 import { spawn, spawnSync } from "node:child_process";
-import { basename, dirname, isAbsolute as isAbsolute2, join as join4 } from "node:path";
+import { basename, dirname, isAbsolute as isAbsolute2, join as join3 } from "node:path";
 var sandbox = [];
 var sandboxed = () => sandbox.length > 0;
-function useSandbox(root, command) {
-  let parts = command.trim().split(/\s+/);
-  if (command.trim().startsWith("[")) {
+function useSandbox(root, command2) {
+  let parts = command2.trim().split(/\s+/);
+  if (command2.trim().startsWith("[")) {
     try {
-      parts = JSON.parse(command);
+      parts = JSON.parse(command2);
     } catch {
       parts = null;
     }
@@ -37907,7 +37927,7 @@ function cleanEnv(scratch, extra) {
 }
 function killTree(pid) {
   if (process.platform === "win32") {
-    spawnSync(join4(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"), ["/T", "/F", "/PID", String(pid)], { stdio: "ignore", windowsHide: true });
+    spawnSync(join3(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"), ["/T", "/F", "/PID", String(pid)], { stdio: "ignore", windowsHide: true });
     return;
   }
   try {
@@ -37916,7 +37936,7 @@ function killTree(pid) {
   }
 }
 function execute(exe, args, cwd, scratch, timeoutMs, signal, extra = {}) {
-  return new Promise((resolve3, reject) => {
+  return new Promise((resolve4, reject) => {
     const [program2, ...rest] = [...sandbox.map((part) => part.replaceAll("{temp}", dirname(scratch))), exe, ...args];
     const child = spawn(program2, rest, { cwd, env: cleanEnv(scratch, extra), stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32" });
     let tail = "";
@@ -37944,7 +37964,7 @@ function execute(exe, args, cwd, scratch, timeoutMs, signal, extra = {}) {
       finish();
       reject(new UserError(`Could not start ${basename(program2)}: ${error62.message}`));
     });
-    const done = () => resolve3({ timed_out: timedOut, tail, output: Buffer.concat(chunks).toString("utf8") });
+    const done = () => resolve4({ timed_out: timedOut, tail, output: Buffer.concat(chunks).toString("utf8") });
     child.on("close", done);
     child.on("exit", () => {
       finish();
@@ -37953,10 +37973,15 @@ function execute(exe, args, cwd, scratch, timeoutMs, signal, extra = {}) {
   });
 }
 
-// src/prove.ts
-import { constants, copyFileSync, cpSync, lstatSync as lstatSync4, mkdirSync as mkdirSync2, mkdtempSync, readdirSync as readdirSync3, readFileSync as readFileSync4, realpathSync as realpathSync2, rmSync as rmSync2, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync as writeFileSync2 } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname as dirname2, join as join5, relative as relative2, sep as sep2 } from "node:path";
+// src/runner.ts
+import { existsSync as existsSync2, lstatSync as lstatSync3, readFileSync as readFileSync4, writeFileSync as writeFileSync3 } from "node:fs";
+import { basename as basename3, join as join5, posix as posix3 } from "node:path";
+import { pathToFileURL } from "node:url";
+
+// src/adapters.ts
+import { existsSync, readdirSync as readdirSync3, readFileSync as readFileSync3, realpathSync as realpathSync2, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import { homedir as homedir2 } from "node:os";
+import { basename as basename2, dirname as dirname2, join as join4, posix as posix2 } from "node:path";
 
 // src/pieces.ts
 var MAX_CELLS = 4e6;
@@ -38022,292 +38047,7 @@ function oldCodeNewTests(before, after) {
 }
 var firstTestLine = (text2) => lineAt(text2, testBlock(text2)?.from ?? 0);
 
-// src/prove.ts
-var MAX_FILES2 = 2e4;
-var MAX_BYTES = 500 * 1024 * 1024;
-var MAX_CALL_MS = 10 * 60 * 1e3;
-var MAX_PARTS = 20;
-var MAX_PARTS_MS = 90 * 1e3;
-function linkModules(root, dir, modules, target, link) {
-  const entries = readdirSync3(modules, { withFileTypes: true }).flatMap((entry) => entry.name.startsWith("@") && entry.isDirectory() ? readdirSync3(join5(modules, entry.name), { withFileTypes: true }).map((inner) => ({ name: join5(entry.name, inner.name), entry: inner })) : [{ name: entry.name, entry }]);
-  const own2 = /* @__PURE__ */ new Map();
-  for (const { name, entry } of entries) {
-    if (!entry.isSymbolicLink() || !statSync(join5(modules, name), { throwIfNoEntry: false })?.isDirectory()) continue;
-    const real = realpathSync2.native(join5(modules, name));
-    const rel = relative2(root, real);
-    if (!isInside(root, real) || rel.split(sep2).includes("node_modules")) continue;
-    const built = readdirSync3(real, { withFileTypes: true }).some((e) => e.isDirectory() && !/^(?:\.|node_modules$|coverage$)/.test(e.name) && !lstatSync4(join5(dir, rel, e.name), { throwIfNoEntry: false }));
-    if (!built && lstatSync4(join5(dir, rel), { throwIfNoEntry: false })) own2.set(name, join5(dir, rel));
-  }
-  if (own2.size === 0) return link(modules, target);
-  mkdirSync2(target);
-  for (const { name, entry } of entries) {
-    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-    mkdirSync2(dirname2(join5(target, name)), { recursive: true });
-    link(own2.get(name) ?? join5(modules, name), join5(target, name));
-  }
-}
-function copyTree(root, files, parent, name) {
-  const dir = join5(parent, name);
-  const links = [];
-  const link = (from, to) => {
-    symlinkSync(from, to, "junction");
-    links.push(to);
-  };
-  const now = /* @__PURE__ */ new Date();
-  mkdirSync2(dir);
-  for (const rel of files) {
-    if (!lstatSync4(join5(root, rel), { throwIfNoEntry: false })?.isFile()) continue;
-    mkdirSync2(dirname2(join5(dir, rel)), { recursive: true });
-    copyFileSync(join5(root, rel), join5(dir, rel), constants.COPYFILE_FICLONE);
-    utimesSync(join5(dir, rel), now, now);
-  }
-  for (const manifest of ["package.json", ...files.filter((rel) => rel.endsWith("/package.json"))]) {
-    const modules = join5(dirname2(join5(root, manifest)), "node_modules");
-    const target = join5(dirname2(join5(dir, manifest)), "node_modules");
-    if (!statSync(modules, { throwIfNoEntry: false })?.isDirectory() || lstatSync4(target, { throwIfNoEntry: false })) continue;
-    linkModules(root, dir, realpathSync2.native(modules), target, link);
-  }
-  for (const manifest of files.filter((rel) => /(^|\/)composer\.json$/.test(rel))) {
-    const vendor = join5(dirname2(join5(root, manifest)), "vendor");
-    const target = join5(dirname2(join5(dir, manifest)), "vendor");
-    if (!lstatSync4(join5(vendor, "autoload.php"), { throwIfNoEntry: false }) || lstatSync4(target, { throwIfNoEntry: false })) continue;
-    mkdirSync2(target);
-    for (const entry of readdirSync3(vendor, { withFileTypes: true })) {
-      const from = join5(vendor, entry.name);
-      if (entry.isDirectory() && entry.name !== "composer" && entry.name !== "bin") link(from, join5(target, entry.name));
-      else cpSync(from, join5(target, entry.name), { recursive: true });
-    }
-  }
-  return { dir, links };
-}
-var named = (run, name) => {
-  const exact = run.tests.filter((t) => t.name === name);
-  if (exact.length > 0) return exact;
-  const ends = (whole) => [".", " > ", "::"].some((mark) => whole.endsWith(mark + name));
-  const partly = run.tests.filter((t) => ends(t.name));
-  if (partly.length > 0) return partly;
-  const plain2 = (t) => /^([\w.]+)\[.*\]$/s.exec(t.name)?.[1] ?? "";
-  return run.tests.filter((t) => plain2(t) === name || ends(plain2(t)));
-};
-var readIf = (path2) => lstatSync4(path2, { throwIfNoEntry: false }) ? readFileSync4(path2) : null;
-function knowsItIsTested(before, after) {
-  const asks = /PYTEST_CURRENT_TEST|JEST_WORKER_ID|\bVITEST\b|NODE_TEST_CONTEXT|\btesting\.Testing\(\)|\bcfg!\(test\)|\b(?:NODE|RAILS|RACK|APP)_ENV["'\])]*\s*[!=]==?\s*["']test/g;
-  const count = (bytes) => bytes?.toString("utf8").match(asks)?.length ?? 0;
-  return count(after) > count(before);
-}
-function combine(tests) {
-  if (tests.length === 0) return "missing";
-  const failed = tests.filter((t) => t.outcome === "failed");
-  if (failed.length > 0) return failed.some((t) => t.assertion) ? "asserted" : "crashed";
-  return tests.some((t) => t.outcome === "skipped") ? "skipped" : "passed";
-}
-function judge2(name, fixed, reverted) {
-  const lost = (run) => run.timed_out && named(run, name).length === 0;
-  if (fixed.some(lost)) return { result: "inconclusive", detail: "The test ran out of time with the fix in place." };
-  if (reverted.some(lost)) return { result: "inconclusive", detail: "Without the fix the test hangs. Give the test its own time limit, so that it fails with an assertion instead." };
-  const after = fixed.map((run) => combine(named(run, name)));
-  const before = reverted.map((run) => combine(named(run, name)));
-  if (after.some((s) => s === "skipped")) return { result: "inconclusive", detail: "The test was skipped, so it checked nothing." };
-  if (new Set(after).size > 1 || new Set(before).size > 1) return { result: "inconclusive", detail: "The test gives different results on the same code, or it depends on other tests in the file." };
-  if (after[0] !== "passed") return { result: "not_proven", detail: "The test does not pass with the fix in place." };
-  switch (before[0]) {
-    case "asserted":
-      return { result: "proven", detail: "Fails on an assertion without the fix and passes with it, twice each." };
-    case "crashed":
-      return { result: "weak", detail: "Without the fix the test crashes instead of failing an assertion. Assert on the bad outcome, so that a missing import cannot pass for proof." };
-    case "passed":
-      return { result: "not_proven", detail: "The test also passes without the fix. Either it does not check this defect, or it loads an installed copy of the code." };
-    default:
-      return { result: "inconclusive", detail: "Without the fix the test file could not run at all, often because it imports something the fix added. Test through code that exists in both versions." };
-  }
-}
-async function proveFixes(options) {
-  const { root, git, ledger, claims, signal } = options;
-  let { runner } = options;
-  const test = fileInside(root, options.testFile).rel;
-  const files = git.files().filter((rel) => !rel.startsWith(".productionize/"));
-  if (files.length > MAX_FILES2) throw new UserError(`The project has more than ${MAX_FILES2} files, too many to copy. Record the finding as fixed_unproven.`);
-  let bytes = 0;
-  for (const rel of files) bytes += lstatSync4(join5(root, rel), { throwIfNoEntry: false })?.size ?? 0;
-  if (bytes > MAX_BYTES) throw new UserError("The project is larger than 500 MB, too large to copy. Record the finding as fixed_unproven.");
-  if (!ledger.hasStart()) throw new UserError("There is no starting point to compare with. Run scan_repo before you change code.");
-  const start = ledger.start(git, files);
-  const tree = git.tree(start.base);
-  const originalOf = (rel) => {
-    const original = ledger.original(git, start, tree, rel);
-    if (rel !== test || !original) return original;
-    const mixed = oldCodeNewTests(original.toString("utf8").replaceAll("\r\n", "\n"), readFileSync4(join5(root, rel), "utf8").replaceAll("\r\n", "\n"));
-    return mixed === null ? original : Buffer.from(mixed);
-  };
-  const groups = /* @__PURE__ */ new Map();
-  const results = [];
-  const provenNow = /* @__PURE__ */ new Set();
-  for (const claim2 of claims) {
-    const finding = ledger.get(claim2.finding_id);
-    if (!options.force && finding.proof?.result === "proven" && finding.proof.test_file === test && finding.proof.test_name === claim2.test_name && isFresh(root, finding.proof)) {
-      results.push({ ...claim2, result: "proven", detail: "Proven earlier, and nothing it covers has changed." });
-      continue;
-    }
-    const fixFiles = finding.files.filter((rel) => !isTest(rel) && (rel !== test || rel.endsWith(".rs"))).sort();
-    const changed = fixFiles.filter((rel) => {
-      const original = originalOf(rel);
-      return (original ? hashOf(original) : null) !== hashFile(root, rel);
-    });
-    if (changed.length === 0) {
-      throw new UserError(`No file of finding ${finding.id} has changed since the start (${finding.files.join(", ")}). Fix it first, or use record_finding to list the files the fix changed.`);
-    }
-    const key = changed.join("\0");
-    if (!groups.has(key)) groups.set(key, { fixFiles: changed, claims: [] });
-    groups.get(key).claims.push(claim2);
-  }
-  if (groups.size === 0) return { results, parts: null };
-  const temp = realpathSync2.native(mkdtempSync(join5(tmpdir(), "productionize-")));
-  const scratch = join5(temp, "scratch");
-  mkdirSync2(scratch);
-  const links = [];
-  let total = 2 + groups.size * 2;
-  let done = 0;
-  const once = async (dir, names, limit, what) => {
-    if (signal?.aborted) throw new UserError("Cancelled.");
-    const run = await runner.run(dir, test, names, scratch, limit, signal);
-    options.onProgress?.(++done, total, what);
-    return run;
-  };
-  const pending = [...groups.values()].flatMap((group) => group.claims);
-  const tryParts = async (fixedDir, namesOf, limit, began) => {
-    const wins = pending.filter((claim2) => results.some((r) => r.result === "proven" && r.finding_id === claim2.finding_id && r.test_name === claim2.test_name));
-    if (wins.length === 0) return null;
-    const paths = [...new Set([...groups.values()].filter((group) => group.claims.some((claim2) => wins.includes(claim2))).flatMap((group) => group.fixFiles))];
-    const text2 = (bytes2) => bytes2.toString("utf8").replaceAll("\r\n", "\n");
-    const todo = paths.flatMap((rel) => {
-      const before = originalOf(rel);
-      const after = readIf(join5(fixedDir, rel));
-      if (!before || !after) return [];
-      const { lines, pieces: pieces2 } = codePieces(rel, text2(before), text2(after));
-      return pieces2.map((piece) => ({ rel, lines, piece }));
-    });
-    const mayUntil = Math.min(began + MAX_CALL_MS, Date.now() + MAX_PARTS_MS);
-    const unmissed = [];
-    let tried = 0;
-    if (todo.length > 1) {
-      const wanted = [...new Set(wins.flatMap((claim2) => namesOf.get(claim2.test_name)))];
-      const copy = copyTree(root, files, temp, "parts");
-      links.push(...copy.links);
-      total += Math.min(todo.length, MAX_PARTS);
-      for (const { rel, lines, piece } of todo.slice(0, MAX_PARTS)) {
-        if (Date.now() > mayUntil) break;
-        writeFileSync2(join5(copy.dir, rel), without(lines, piece));
-        const run = await once(copy.dir, wanted, limit, "Ran the tests without one part of the fix");
-        writeFileSync2(join5(copy.dir, rel), lines.join("\n"));
-        tried++;
-        if (wins.every((claim2) => combine(named(run, claim2.test_name)) === "passed")) {
-          unmissed.push({ rel, where: piece.to > piece.from + 1 ? `${rel}:${piece.from + 1}-${piece.to}` : `${rel}:${piece.from + 1}` });
-        }
-      }
-    } else tried = todo.length;
-    for (const id of new Set(wins.map((claim2) => claim2.finding_id))) {
-      const finding = ledger.get(id);
-      if (finding.proof) ledger.save({ ...finding, proof: { ...finding.proof, untested: unmissed.filter(({ rel }) => Object.hasOwn(finding.proof.files, rel)).map(({ where }) => where) } });
-    }
-    return { tried, total: todo.length, untested: untestedLines(root, ledger.all()).filter((where) => paths.includes(where.slice(0, where.lastIndexOf(":")))) };
-  };
-  try {
-    const fixedCopy = copyTree(root, files, temp, "fixed");
-    links.push(...fixedCopy.links);
-    const began = Date.now();
-    let whole = await once(fixedCopy.dir, null, options.timeoutMs, "Ran the test file with the fix");
-    let took = Date.now() - began;
-    let best = options.runner;
-    const works = (run) => pending.filter((claim2) => ["passed", "skipped"].includes(combine(named(run, claim2.test_name)))).length;
-    for (const other of options.runner.others ?? []) {
-      if (whole.timed_out || works(whole) === pending.length) break;
-      runner = other;
-      const start2 = Date.now();
-      total++;
-      const run = await once(fixedCopy.dir, null, options.timeoutMs, "Started the test file in another way");
-      if (works(run) > works(whole)) [whole, took, best] = [run, Date.now() - start2, other];
-    }
-    runner = best;
-    const limit = Math.min(options.timeoutMs, Math.max(1e4, 4 * took));
-    const names = whole.tests.map((t) => t.name);
-    const fullNames = /* @__PURE__ */ new Map();
-    for (const { test_name } of pending) {
-      const found = [...new Set(named(whole, test_name).map((t) => t.name))];
-      const matches = new Set(found.map((name) => name.replace(/\[.*\]$/, "")));
-      fullNames.set(test_name, found.length > 0 ? found : [test_name]);
-      if (matches.size === 1 || matches.size === 0 && whole.timed_out) continue;
-      const listed = names.length > 0 ? ` Tests found: ${names.slice(0, 40).join("; ")}` : ` No test ran. If the project starts its tests in another way, run the test yourself and record the finding as fixed_unproven. End of the output: ${whole.tail.slice(-800)}`;
-      throw new UserError(`${matches.size === 0 ? "No test is" : "More than one test is"} called "${test_name}" in ${test}.${listed}`);
-    }
-    const fixed = [whole];
-    if (!whole.timed_out) fixed.push(await once(fixedCopy.dir, [...new Set([...fullNames.values()].flat())], limit, "Ran the named tests with the fix again"));
-    let index = 0;
-    for (const group of groups.values()) {
-      if (Date.now() - began > MAX_CALL_MS) {
-        const verdict = { result: "inconclusive", detail: "Not tried: this call used its 10 minutes. Call prove_fix again for these." };
-        for (const claim2 of group.claims) {
-          results.push({ ...claim2, ...verdict });
-          const finding = ledger.get(claim2.finding_id);
-          if (options.force && finding.proof) ledger.save({ ...finding, proof: { ...finding.proof, ...verdict } });
-        }
-        continue;
-      }
-      const copy = copyTree(root, files, temp, `reverted-${index++}`);
-      links.push(...copy.links);
-      for (const rel of group.fixFiles) {
-        const original = originalOf(rel);
-        if (original) {
-          mkdirSync2(dirname2(join5(copy.dir, rel)), { recursive: true });
-          writeFileSync2(join5(copy.dir, rel), original);
-        } else rmSync2(join5(copy.dir, rel), { force: true });
-      }
-      const wanted = [...new Set(group.claims.flatMap((claim2) => fullNames.get(claim2.test_name)))];
-      const shared2 = [];
-      for (let i = 0; i < 2 && !shared2[0]?.timed_out; i++) shared2.push(await once(copy.dir, wanted, limit, "Ran the named tests without the fix"));
-      for (const claim2 of group.claims) {
-        let reverted = shared2;
-        if (wanted.length > 1 && (shared2[0].timed_out || named(shared2[0], claim2.test_name).length === 0)) {
-          reverted = [];
-          for (let i = 0; i < 2 && !reverted[0]?.timed_out; i++) reverted.push(await once(copy.dir, fullNames.get(claim2.test_name), limit, "Ran one test without the fix"));
-        }
-        let verdict = judge2(claim2.test_name, fixed, reverted);
-        const asks = verdict.result === "proven" && group.fixFiles.find((rel) => knowsItIsTested(originalOf(rel), readIf(join5(fixedCopy.dir, rel))));
-        if (asks) verdict = { result: "weak", detail: `The fix in ${asks} asks whether it runs inside a test, so the test does not show what happens in production.` };
-        results.push({ ...claim2, ...verdict });
-        const finding = ledger.get(claim2.finding_id);
-        const holds2 = provenNow.has(finding.id) || !options.force && finding.proof?.result === "proven" && isFresh(root, finding.proof);
-        if (verdict.result === "proven") provenNow.add(finding.id);
-        else if (holds2) continue;
-        ledger.save({
-          ...finding,
-          proof: {
-            ...verdict,
-            test_file: test,
-            test_name: claim2.test_name,
-            test_hash: hashFile(root, test),
-            files: Object.fromEntries(group.fixFiles.map((rel) => [rel, hashFile(root, rel)])),
-            at: (/* @__PURE__ */ new Date()).toISOString()
-          }
-        });
-      }
-    }
-    return { results, parts: await tryParts(fixedCopy.dir, fullNames, limit, began) };
-  } finally {
-    for (const link of links) unlinkSync(link);
-    rmSync2(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  }
-}
-
-// src/runner.ts
-import { existsSync as existsSync3, lstatSync as lstatSync5, readFileSync as readFileSync6, writeFileSync as writeFileSync4 } from "node:fs";
-import { basename as basename3, join as join7, posix as posix3 } from "node:path";
-import { pathToFileURL } from "node:url";
-
 // src/adapters.ts
-import { existsSync as existsSync2, readdirSync as readdirSync4, readFileSync as readFileSync5, realpathSync as realpathSync3, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
-import { homedir as homedir2 } from "node:os";
-import { basename as basename2, dirname as dirname3, join as join6, posix as posix2 } from "node:path";
 var env = (...names) => Object.fromEntries(names.flatMap((name) => process.env[name] ? [[name, process.env[name]]] : []));
 var quote = (text2) => text2.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
 var anyOf = (names) => "(" + names.map(quote).join("|") + ")";
@@ -38317,7 +38057,7 @@ function* above(rel) {
     if (dir === ".") return;
   }
 }
-var holds = (root, dir, names) => names.some((name) => existsSync2(join6(root, dir, name)));
+var holds = (root, dir, names) => names.some((name) => existsSync(join4(root, dir, name)));
 var nearest = (root, rel, ...names) => [...above(rel)].find((dir) => holds(root, dir, names));
 var highest = (root, rel, ...names) => [...above(rel)].findLast((dir) => holds(root, dir, names));
 function program(root, name) {
@@ -38327,13 +38067,13 @@ function program(root, name) {
 }
 function readJson(path2) {
   try {
-    return JSON.parse(readFileSync5(path2, "utf8"));
+    return JSON.parse(readFileSync3(path2, "utf8"));
   } catch {
     return void 0;
   }
 }
 function jsRunner(root, rel, text2) {
-  const installed = (bin2) => [...above(rel)].map((dir) => posix2.join(dir, "node_modules", bin2)).find((path2) => existsSync2(join6(root, path2)));
+  const installed = (bin2) => [...above(rel)].map((dir) => posix2.join(dir, "node_modules", bin2)).find((path2) => existsSync(join4(root, path2)));
   const jest = installed("jest/bin/jest.js");
   const vitest = installed("vitest/vitest.mjs");
   const useVitest = vitest !== void 0 && (jest === void 0 || /["']vitest["']/.test(text2));
@@ -38341,18 +38081,18 @@ function jsRunner(root, rel, text2) {
   if (!bin) return null;
   const exe = /^node(\.exe)?$/i.test(basename2(process.execPath)) ? process.execPath : program(root, "node");
   const config2 = useVitest ? /^vite(?:st)?\.config\.\w+$/ : /^jest\.config\.\w+$/;
-  const settings = [...above(rel)].find((dir) => readdirSync4(join6(root, dir)).some((name) => config2.test(name)) || !useVitest && readJson(join6(root, dir, "package.json"))?.jest !== void 0);
+  const settings = [...above(rel)].find((dir) => readdirSync3(join4(root, dir)).some((name) => config2.test(name)) || !useVitest && readJson(join4(root, dir, "package.json"))?.jest !== void 0);
   const folder = nearest(root, rel, "package.json") ?? "";
   let count = 0;
   const from = (base) => ({
     exe,
     label: exe + (useVitest ? " (Vitest)" : " (Jest)"),
     async run(copy, test, names, scratch, timeoutMs, signal) {
-      const out = join6(scratch, "js-" + count++ + ".json");
+      const out = join4(scratch, "js-" + count++ + ".json");
       const file2 = posix2.relative(base, test);
-      const args = useVitest ? ["run", file2, "--reporter=json", "--outputFile=" + out] : ["--runTestsByPath", file2, "--json", "--outputFile=" + out, "--ci", "--coverage=false", "--watchman=false", "--cacheDirectory=" + join6(scratch, "jest-cache")];
+      const args = useVitest ? ["run", file2, "--reporter=json", "--outputFile=" + out] : ["--runTestsByPath", file2, "--json", "--outputFile=" + out, "--ci", "--coverage=false", "--watchman=false", "--cacheDirectory=" + join4(scratch, "jest-cache")];
       if (names) args.push("--testNamePattern=^(" + names.map((name) => name.split(" > ").map(quote).join("( > | )")).join("|") + ")$");
-      const done = await execute(exe, [join6(copy, bin), ...args], join6(copy, base), scratch, timeoutMs, signal);
+      const done = await execute(exe, [join4(copy, bin), ...args], join4(copy, base), scratch, timeoutMs, signal);
       const tests = (readJson(out)?.testResults ?? []).flatMap((suite) => suite.assertionResults.map((t) => ({
         name: [...t.ancestorTitles, t.title].filter(Boolean).join(" > "),
         outcome: t.status === "passed" || t.status === "failed" ? t.status : "skipped",
@@ -38369,15 +38109,15 @@ function goRunner(root, rel, text2) {
   const exe = program(root, "go");
   const inFile = [...text2.matchAll(/^func (Test\w*)\(/gm)].map((m) => m[1]);
   const home = homedir2();
-  const cache = process.platform === "win32" ? join6(process.env.LOCALAPPDATA ?? join6(home, "AppData", "Local"), "go-build") : process.platform === "darwin" ? join6(home, "Library", "Caches", "go-build") : join6(process.env.XDG_CACHE_HOME ?? join6(home, ".cache"), "go-build");
+  const cache = process.platform === "win32" ? join4(process.env.LOCALAPPDATA ?? join4(home, "AppData", "Local"), "go-build") : process.platform === "darwin" ? join4(home, "Library", "Caches", "go-build") : join4(process.env.XDG_CACHE_HOME ?? join4(home, ".cache"), "go-build");
   return {
     exe,
     label: exe + " (go test)",
     async run(copy, test, names, scratch, timeoutMs, signal) {
       const folder = "./" + posix2.relative(base, posix2.dirname(test));
       const top = [...new Set(names?.map((name) => name.split("/")[0]) ?? inFile)];
-      const done = await execute(exe, ["test", "-json", "-count=1", "-vet=off", "-run", "^" + anyOf(top) + "$", folder], join6(copy, base), scratch, timeoutMs, signal, {
-        GOPATH: join6(home, "go"),
+      const done = await execute(exe, ["test", "-json", "-count=1", "-vet=off", "-run", "^" + anyOf(top) + "$", folder], join4(copy, base), scratch, timeoutMs, signal, {
+        GOPATH: join4(home, "go"),
         GOCACHE: cache,
         ...env("GOPATH", "GOCACHE", "GOMODCACHE", "GOROOT", "GOFLAGS", "GOEXPERIMENT", "CGO_ENABLED", "CC"),
         GOPROXY: "off",
@@ -38423,23 +38163,23 @@ function rustRunner(root, rel) {
   const exe = program(root, "cargo");
   const inside = posix2.relative(base, rel);
   const integration = /^tests\/([^/]+?)(?:\.rs|\/main\.rs)$/.exec(inside)?.[1];
-  const target = integration ? ["--test", integration] : existsSync2(join6(root, base, "src/lib.rs")) ? ["--lib"] : ["--bins"];
+  const target = integration ? ["--test", integration] : existsSync(join4(root, base, "src/lib.rs")) ? ["--lib"] : ["--bins"];
   const module = integration ? "" : inside.replace(/^src\//, "").replace(/(?:\/mod)?\.rs$/, "").replaceAll("/", "::").replace(/^(?:lib|main)$/, "");
   return {
     exe,
     label: exe + " (cargo test)",
     async run(copy, test, names, scratch, timeoutMs, signal) {
       const filter = names ? ["--exact", ...names] : module ? [module + "::"] : [];
-      const done = await execute(exe, ["test", "--offline", ...target, "--", ...filter], join6(copy, base), scratch, timeoutMs, signal, {
-        CARGO_HOME: join6(homedir2(), ".cargo"),
-        RUSTUP_HOME: join6(homedir2(), ".rustup"),
+      const done = await execute(exe, ["test", "--offline", ...target, "--", ...filter], join4(copy, base), scratch, timeoutMs, signal, {
+        CARGO_HOME: join4(homedir2(), ".cargo"),
+        RUSTUP_HOME: join4(homedir2(), ".rustup"),
         ...env("CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN", "RUSTFLAGS", "LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)", "ProgramData"),
         // Shared by all copies, so that dependencies are compiled once. The files of a new copy are newer than what earlier copies built.
-        CARGO_TARGET_DIR: join6(scratch, "target"),
+        CARGO_TARGET_DIR: join4(scratch, "target"),
         CARGO_TERM_COLOR: "never",
         RUST_BACKTRACE: "0"
       });
-      return { ...done, tests: readRust(done.output, test, readFileSync5(join6(copy, test), "utf8")) };
+      return { ...done, tests: readRust(done.output, test, readFileSync3(join4(copy, test), "utf8")) };
     }
   };
 }
@@ -38463,15 +38203,15 @@ var unescape = (text2) => text2.replace(/&(?:lt|gt|quot|apos|amp|#(\d+)|#x([0-9a
 var attributes = (tag) => Object.fromEntries([...tag.matchAll(/([\w:.-]+)="([^"]*)"/g)].map((m) => [m[1], unescape(m[2])]));
 function readJunit(xml) {
   const clean = xml.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "");
-  return [...clean.matchAll(/<testcase\b((?:\s+[\w:.-]+="[^"]*")*)\s*(?:\/>|>([\s\S]*?)<\/testcase>)/g)].map(([, head, body = ""]) => {
-    const { name = "", classname = "" } = attributes(head);
+  return [...clean.matchAll(/<testcase\b((?:\s+[\w:.-]+="[^"]*")*)\s*(?:\/>|>([\s\S]*?)<\/testcase>)/g)].map(([, head2, body = ""]) => {
+    const { name = "", classname = "" } = attributes(head2);
     const bad = /<(failure|error|skipped)\b((?:\s+[\w:.-]+="[^"]*")*)/.exec(body);
     return { classname, name, kind: bad?.[1] ?? "passed", type: bad ? attributes(bad[2]).type ?? "" : "" };
   });
 }
 function classResults(folder, className, isAssertion) {
-  if (!existsSync2(folder)) return [];
-  return readdirSync4(folder).filter((name) => name.endsWith(".xml")).flatMap((name) => readJunit(readFileSync5(join6(folder, name), "utf8"))).filter((c) => c.classname === className || c.classname.startsWith(className + "$")).map((c) => ({
+  if (!existsSync(folder)) return [];
+  return readdirSync3(folder).filter((name) => name.endsWith(".xml")).flatMap((name) => readJunit(readFileSync3(join4(folder, name), "utf8"))).filter((c) => c.classname === className || c.classname.startsWith(className + "$")).map((c) => ({
     name: c.classname.split(".").at(-1) + "." + (c.name.replace(/[([{].*$/s, "").trim() || c.name),
     outcome: c.kind === "passed" || c.kind === "skipped" ? c.kind : "failed",
     assertion: isAssertion(c)
@@ -38479,8 +38219,8 @@ function classResults(folder, className, isAssertion) {
 }
 function javaProgram(root) {
   const name = process.platform === "win32" ? "java.exe" : "java";
-  const home = process.env.JAVA_HOME && join6(process.env.JAVA_HOME, "bin", name);
-  return home && existsSync2(home) ? home : program(root, "java");
+  const home = process.env.JAVA_HOME && join4(process.env.JAVA_HOME, "bin", name);
+  return home && existsSync(home) ? home : program(root, "java");
 }
 function jvmRunner(root, rel, text2) {
   const base = nearest(root, rel, "pom.xml", "build.gradle", "build.gradle.kts");
@@ -38493,26 +38233,26 @@ function jvmRunner(root, rel, text2) {
 }
 function maven(root, rel, base, java, className, inClass) {
   const found = findOnPath(root, process.platform === "win32" ? "mvn.cmd" : "mvn");
-  const script = found && realpathSync3.native(found);
-  const home = script && [dirname3(dirname3(script)), join6(dirname3(dirname3(script)), "libexec")].find((dir) => existsSync2(join6(dir, "boot")));
-  const jar = home && readdirSync4(join6(home, "boot")).find((name) => /^plexus-classworlds-.*\.jar$/.test(name));
+  const script = found && realpathSync2.native(found);
+  const home = script && [dirname2(dirname2(script)), join4(dirname2(dirname2(script)), "libexec")].find((dir) => existsSync(join4(dir, "boot")));
+  const jar = home && readdirSync3(join4(home, "boot")).find((name) => /^plexus-classworlds-.*\.jar$/.test(name));
   if (!home || !jar) throw new UserError("Maven was not found on PATH.");
   const top = highest(root, rel, "pom.xml") ?? base;
   return {
     exe: java,
     label: java + " (Maven at " + home + ")",
     async run(copy, _test, names, scratch, timeoutMs, signal) {
-      const reports = join6(copy, base, "target", "surefire-reports");
-      rmSync3(reports, { recursive: true, force: true });
+      const reports = join4(copy, base, "target", "surefire-reports");
+      rmSync2(reports, { recursive: true, force: true });
       const wanted = names?.map((name) => inClass(name.slice(0, name.lastIndexOf("."))) + "#" + name.slice(name.lastIndexOf(".") + 1)) ?? [className];
       const module = base === top ? [] : ["-pl", posix2.relative(top, base), "-am"];
       const done = await execute(java, [
         "-classpath",
-        join6(home, "boot", jar),
-        "-Dclassworlds.conf=" + join6(home, "bin", "m2.conf"),
+        join4(home, "boot", jar),
+        "-Dclassworlds.conf=" + join4(home, "bin", "m2.conf"),
         "-Dmaven.home=" + home,
         "-Dmaven.mainClass=org.apache.maven.cling.MavenCling",
-        "-Dmaven.multiModuleProjectDirectory=" + join6(copy, top),
+        "-Dmaven.multiModuleProjectDirectory=" + join4(copy, top),
         "org.codehaus.plexus.classworlds.launcher.Launcher",
         "-o",
         "-B",
@@ -38521,7 +38261,7 @@ function maven(root, rel, base, java, className, inClass) {
         "-DfailIfNoTests=false",
         "-Dsurefire.failIfNoSpecifiedTests=false",
         ...module
-      ], join6(copy, top), scratch, timeoutMs, signal, env("JAVA_HOME"));
+      ], join4(copy, top), scratch, timeoutMs, signal, env("JAVA_HOME"));
       return { ...done, tests: classResults(reports, className, (c) => c.kind === "failure") };
     }
   };
@@ -38529,24 +38269,24 @@ function maven(root, rel, base, java, className, inClass) {
 function gradle(root, rel, base, java, className, inClass) {
   const top = highest(root, rel, "settings.gradle", "settings.gradle.kts") ?? base;
   const wrapper = posix2.join(top, "gradle/wrapper/gradle-wrapper.jar");
-  const own2 = existsSync2(join6(root, wrapper));
+  const own2 = existsSync(join4(root, wrapper));
   const exe = own2 ? java : process.platform === "win32" ? null : findOnPath(root, "gradle");
   if (!exe) throw new UserError("This project has no Gradle wrapper, and prove_fix could not start Gradle another way.");
-  const home = process.env.GRADLE_USER_HOME ?? join6(homedir2(), ".gradle");
+  const home = process.env.GRADLE_USER_HOME ?? join4(homedir2(), ".gradle");
   if (own2) {
-    const url2 = /^distributionUrl=.*\/(.+)\.zip/m.exec(readFileSync5(join6(root, top, "gradle/wrapper/gradle-wrapper.properties"), "utf8"))?.[1];
-    if (url2 && !existsSync2(join6(home, "wrapper", "dists", url2))) throw new UserError("Gradle is not downloaded yet. Run the project's gradlew once, then try again.");
+    const url2 = /^distributionUrl=.*\/(.+)\.zip/m.exec(readFileSync3(join4(root, top, "gradle/wrapper/gradle-wrapper.properties"), "utf8"))?.[1];
+    if (url2 && !existsSync(join4(home, "wrapper", "dists", url2))) throw new UserError("Gradle is not downloaded yet. Run the project's gradlew once, then try again.");
   }
   const task = base === top ? "test" : ":" + posix2.relative(top, base).replaceAll("/", ":") + ":test";
   return {
     exe,
     label: exe + " (Gradle)",
     async run(copy, _test, names, scratch, timeoutMs, signal) {
-      const reports = join6(copy, base, "build", "test-results", "test");
-      rmSync3(reports, { recursive: true, force: true });
+      const reports = join4(copy, base, "build", "test-results", "test");
+      rmSync2(reports, { recursive: true, force: true });
       const wanted = (names?.map(inClass) ?? [className]).flatMap((name) => ["--tests", name]);
-      const start = own2 ? ["-classpath", join6(copy, wrapper), "org.gradle.wrapper.GradleWrapperMain"] : [];
-      const done = await execute(exe, [...start, task, ...wanted, "--offline", "--no-daemon", "--no-build-cache", "--console=plain"], join6(copy, top), scratch, timeoutMs, signal, {
+      const start = own2 ? ["-classpath", join4(copy, wrapper), "org.gradle.wrapper.GradleWrapperMain"] : [];
+      const done = await execute(exe, [...start, task, ...wanted, "--offline", "--no-daemon", "--no-build-cache", "--console=plain"], join4(copy, top), scratch, timeoutMs, signal, {
         ...env("JAVA_HOME", "ANDROID_HOME"),
         GRADLE_USER_HOME: home
       });
@@ -38555,9 +38295,9 @@ function gradle(root, rel, base, java, className, inClass) {
   };
 }
 function dotnetRunner(root, rel, text2) {
-  const base = [...above(rel)].find((dir) => readdirSync4(join6(root, dir)).some((name) => /\.(?:cs|fs|vb)proj$/.test(name)));
+  const base = [...above(rel)].find((dir) => readdirSync3(join4(root, dir)).some((name) => /\.(?:cs|fs|vb)proj$/.test(name)));
   if (base === void 0) throw new UserError("No project file was found above " + rel + ".");
-  const project = readdirSync4(join6(root, base)).find((name) => /\.(?:cs|fs|vb)proj$/.test(name));
+  const project = readdirSync3(join4(root, base)).find((name) => /\.(?:cs|fs|vb)proj$/.test(name));
   const exe = program(root, "dotnet");
   const classes = [...text2.matchAll(/\bclass\s+(\w+)/gi)].map((m) => m[1]);
   let count = 0;
@@ -38567,8 +38307,8 @@ function dotnetRunner(root, rel, text2) {
     async run(copy, _test, names, scratch, timeoutMs, signal) {
       const report = "net-" + count++ + ".trx";
       const filter = (names ?? classes.map((name) => name + ".")).map((name) => "FullyQualifiedName~" + name.replace(/[\\()&|=!~]/g, "\\$&")).join("|");
-      const done = await execute(exe, ["test", project, "--nologo", "--filter", filter, "--logger", "trx;LogFileName=" + report, "--results-directory", scratch, "-p:NuGetAudit=false"], join6(copy, base), scratch, timeoutMs, signal, {
-        NUGET_PACKAGES: join6(homedir2(), ".nuget", "packages"),
+      const done = await execute(exe, ["test", project, "--nologo", "--filter", filter, "--logger", "trx;LogFileName=" + report, "--results-directory", scratch, "-p:NuGetAudit=false"], join4(copy, base), scratch, timeoutMs, signal, {
+        NUGET_PACKAGES: join4(homedir2(), ".nuget", "packages"),
         ...env("NUGET_PACKAGES", "DOTNET_ROOT", "APPDATA", "LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)", "ProgramData"),
         DOTNET_CLI_HOME: scratch,
         DOTNET_CLI_TELEMETRY_OPTOUT: "1",
@@ -38576,18 +38316,18 @@ function dotnetRunner(root, rel, text2) {
         MSBUILDDISABLENODEREUSE: "1",
         DOTNET_CLI_UI_LANGUAGE: "en"
       });
-      const path2 = join6(scratch, report);
-      return { ...done, tests: existsSync2(path2) ? readTrx(readFileSync5(path2, "utf8")) : [] };
+      const path2 = join4(scratch, report);
+      return { ...done, tests: existsSync(path2) ? readTrx(readFileSync3(path2, "utf8")) : [] };
     }
   };
 }
 function readTrx(xml) {
-  const names = new Map([...xml.matchAll(/<UnitTest\b([^>]*)>([\s\S]*?)<\/UnitTest>/g)].map(([, head, body]) => {
+  const names = new Map([...xml.matchAll(/<UnitTest\b([^>]*)>([\s\S]*?)<\/UnitTest>/g)].map(([, head2, body]) => {
     const method = attributes(/<TestMethod\b([^>]*)/.exec(body)?.[1] ?? "");
-    return [attributes(head).id, (method.className ?? "").split(",")[0].split(".").at(-1) + "." + (method.name ?? "").replace(/\(.*$/s, "")];
+    return [attributes(head2).id, (method.className ?? "").split(",")[0].split(".").at(-1) + "." + (method.name ?? "").replace(/\(.*$/s, "")];
   }));
-  return [...xml.matchAll(/<UnitTestResult\b((?:\s+[\w:.-]+="[^"]*")*)\s*(?:\/>|>([\s\S]*?)<\/UnitTestResult>)/g)].map(([, head, body = ""]) => {
-    const { testId = "", testName = "", outcome } = attributes(head);
+  return [...xml.matchAll(/<UnitTestResult\b((?:\s+[\w:.-]+="[^"]*")*)\s*(?:\/>|>([\s\S]*?)<\/UnitTestResult>)/g)].map(([, head2, body = ""]) => {
+    const { testId = "", testName = "", outcome } = attributes(head2);
     const message = unescape(/<ErrorInfo>\s*<Message>([\s\S]*?)<\/Message>/.exec(body)?.[1] ?? "");
     return {
       name: names.get(testId) ?? testName,
@@ -38598,7 +38338,7 @@ function readTrx(xml) {
   });
 }
 function phpRunner(root, rel) {
-  const base = [...above(rel)].find((dir) => existsSync2(join6(root, dir, "vendor/bin/phpunit")));
+  const base = [...above(rel)].find((dir) => existsSync(join4(root, dir, "vendor/bin/phpunit")));
   if (base === void 0) throw new UserError("vendor/bin/phpunit was not found. Run composer install first.");
   const exe = program(root, "php");
   let count = 0;
@@ -38606,10 +38346,10 @@ function phpRunner(root, rel) {
     exe,
     label: exe + " (PHPUnit)",
     async run(copy, test, names, scratch, timeoutMs, signal) {
-      const out = join6(scratch, "php-" + count++ + ".xml");
+      const out = join4(scratch, "php-" + count++ + ".xml");
       const filter = names ? ["--filter", "/::" + anyOf(names.map((name) => name.split(".").at(-1))) + "( with data set .*)?$/"] : [];
-      const done = await execute(exe, [join6("vendor", "bin", "phpunit"), "--do-not-cache-result", "--log-junit", out, ...filter, posix2.relative(base, test)], join6(copy, base), scratch, timeoutMs, signal, env("PHPRC", "PHP_INI_SCAN_DIR"));
-      const tests = existsSync2(out) ? readJunit(readFileSync5(out, "utf8")) : [];
+      const done = await execute(exe, [join4("vendor", "bin", "phpunit"), "--do-not-cache-result", "--log-junit", out, ...filter, posix2.relative(base, test)], join4(copy, base), scratch, timeoutMs, signal, env("PHPRC", "PHP_INI_SCAN_DIR"));
+      const tests = existsSync(out) ? readJunit(readFileSync3(out, "utf8")) : [];
       return {
         ...done,
         tests: tests.map((c) => ({
@@ -38649,25 +38389,25 @@ function rubyRunner(root, rel, text2) {
   const spec = rel.endsWith("_spec.rb");
   if (!spec && /Test::Unit|test\/unit/.test(text2)) throw new UserError("prove_fix runs Minitest and RSpec, not test-unit. Record the finding as fixed_unproven.");
   const base = nearest(root, rel, "Gemfile") ?? "";
-  const bundled = existsSync2(join6(root, base, "Gemfile"));
-  const settings = join6(root, base, ".bundle");
-  const gems = join6(root, base, "vendor", "bundle");
+  const bundled = existsSync(join4(root, base, "Gemfile"));
+  const settings = join4(root, base, ".bundle");
+  const gems = join4(root, base, "vendor", "bundle");
   let count = 0;
   return {
     exe,
     label: exe + (spec ? " (RSpec)" : " (Minitest)"),
     async run(copy, test, names, scratch, timeoutMs, signal) {
-      const out = join6(scratch, "rb-" + count++ + ".json");
+      const out = join4(scratch, "rb-" + count++ + ".json");
       const file2 = posix2.relative(base, test);
       const bundle = bundled ? ["-S", "bundle", "exec"] : [];
       let args;
       if (spec) args = [...bundled ? bundle : ["-S"], "rspec", "--format", "json", "--out", out, file2, ...(names ?? []).flatMap((name) => ["-e", name])];
       else {
-        const driver = join6(scratch, "minitest_driver.rb");
-        writeFileSync3(driver, MINITEST_DRIVER);
-        args = [...bundled ? [...bundle, "ruby"] : [], "-Ilib", "-Itest", driver, out, join6(copy, test), JSON.stringify(names)];
+        const driver = join4(scratch, "minitest_driver.rb");
+        writeFileSync2(driver, MINITEST_DRIVER);
+        args = [...bundled ? [...bundle, "ruby"] : [], "-Ilib", "-Itest", driver, out, join4(copy, test), JSON.stringify(names)];
       }
-      const done = await execute(exe, args, join6(copy, base), scratch, timeoutMs, signal, {
+      const done = await execute(exe, args, join4(copy, base), scratch, timeoutMs, signal, {
         // Version managers and user gems are found through the home folder.
         HOME: homedir2(),
         USERPROFILE: process.platform === "win32" ? homedir2() : void 0,
@@ -38675,14 +38415,14 @@ function rubyRunner(root, rel, text2) {
         RACK_ENV: "test",
         BUNDLE_FROZEN: bundled ? "true" : void 0,
         ...env("GEM_HOME", "GEM_PATH", "BUNDLE_PATH", "BUNDLE_WITHOUT", "RBENV_ROOT"),
-        ...existsSync2(settings) && { BUNDLE_APP_CONFIG: settings },
-        ...existsSync2(gems) && { BUNDLE_PATH: gems }
+        ...existsSync(settings) && { BUNDLE_APP_CONFIG: settings },
+        ...existsSync(gems) && { BUNDLE_PATH: gems }
       });
       return { ...done, tests: spec ? readRspec(out, names) : readLines(out) };
     }
   };
 }
-var readLines = (path2) => existsSync2(path2) ? readFileSync5(path2, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
+var readLines = (path2) => existsSync(path2) ? readFileSync3(path2, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 function readRspec(path2, names) {
   return (readJson(path2)?.examples ?? []).map((e) => ({
     name: e.full_description,
@@ -38789,8 +38529,8 @@ else:
     unittest.TextTestRunner(resultclass=Collect).run(unittest.TestSuite(found))
 `;
 function readTests(path2) {
-  if (!existsSync3(path2)) return [];
-  return readFileSync6(path2, "utf8").split("\n").flatMap((line) => {
+  if (!existsSync2(path2)) return [];
+  return readFileSync4(path2, "utf8").split("\n").flatMap((line) => {
     try {
       return [JSON.parse(line)];
     } catch {
@@ -38798,11 +38538,11 @@ function readTests(path2) {
     }
   });
 }
-var packageOf = (root, rel, marks) => [...above(rel)].find((dir) => marks(join7(root, dir))) ?? "";
+var packageOf = (root, rel, marks) => [...above(rel)].find((dir) => marks(join5(root, dir))) ?? "";
 function pythonFor(root, git, test) {
   for (const venv of [...above(test)].flatMap((dir) => [posix3.join(dir, ".venv"), posix3.join(dir, "venv")])) {
-    const python2 = join7(root, venv, process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
-    if (lstatSync5(python2, { throwIfNoEntry: false }) && !git.isTracked(venv)) return python2;
+    const python2 = join5(root, venv, process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+    if (lstatSync3(python2, { throwIfNoEntry: false }) && !git.isTracked(venv)) return python2;
   }
   const python = findProgram(root, "python3", "python");
   if (!python) throw new UserError("Python was not found on PATH.");
@@ -38813,58 +38553,1149 @@ function runnerFor(root, git, testFile) {
   let count = 0;
   if (rel.endsWith(".py")) {
     const exe = pythonFor(root, git, rel);
-    const base = packageOf(root, rel, (dir) => ["pyproject.toml", "pytest.ini", "setup.py", "setup.cfg", "tox.ini", "requirements.txt"].some((name) => existsSync3(join7(dir, name))));
+    const base = packageOf(root, rel, (dir) => ["pyproject.toml", "pytest.ini", "setup.py", "setup.cfg", "tox.ini", "requirements.txt"].some((name) => existsSync2(join5(dir, name))));
     const from = (base2) => ({
       exe,
       label: `${exe} (pytest if installed, otherwise unittest)`,
       async run(copy, test, names, scratch, timeoutMs, signal) {
-        const driver = join7(scratch, "driver.py");
-        const out = join7(scratch, `result-${count++}.json`);
-        writeFileSync4(driver, PYTHON_DRIVER);
-        const done = await execute(exe, [driver, copy, join7(copy, test), out, JSON.stringify(names), root, base2], join7(copy, base2), scratch, timeoutMs, signal);
+        const driver = join5(scratch, "driver.py");
+        const out = join5(scratch, `result-${count++}.json`);
+        writeFileSync3(driver, PYTHON_DRIVER);
+        const done = await execute(exe, [driver, copy, join5(copy, test), out, JSON.stringify(names), root, base2], join5(copy, base2), scratch, timeoutMs, signal);
         return { ...done, tests: readTests(out) };
       }
     });
     return { ...from(""), others: base ? [from(base)] : [] };
   }
-  if (/\.[cm]?[jt]s$/.test(rel) && /["']node:test["']/.test(readFileSync6(full, "utf8"))) {
+  if (/\.[cm]?[jt]s$/.test(rel) && /["']node:test["']/.test(readFileSync4(full, "utf8"))) {
     const exe = /^node(\.exe)?$/i.test(basename3(process.execPath)) ? process.execPath : findProgram(root, "node");
     if (!exe) throw new UserError("node was not found on PATH.");
     const scripts = (dir) => {
       try {
-        const { name, scripts: scripts2 } = JSON.parse(readFileSync6(join7(dir, "package.json"), "utf8"));
+        const { name, scripts: scripts2 } = JSON.parse(readFileSync4(join5(dir, "package.json"), "utf8"));
         return scripts2 ?? (name && {});
       } catch {
         return void 0;
       }
     };
     const base = packageOf(root, rel, (dir) => scripts(dir) !== void 0);
-    const usesTsx = [base, ""].some((dir) => /\btsx\b/.test(Object.values(scripts(join7(root, dir)) ?? {}).join(" "))) && [...above(rel)].some((dir) => existsSync3(join7(root, dir, "node_modules/tsx")));
+    const usesTsx = [base, ""].some((dir) => /\btsx\b/.test(Object.values(scripts(join5(root, dir)) ?? {}).join(" "))) && [...above(rel)].some((dir) => existsSync2(join5(root, dir, "node_modules/tsx")));
     const from = (base2, tsx) => ({
       exe,
       label: `${exe} (node:test)`,
       async run(copy, test, names, scratch, timeoutMs, signal) {
-        const reporter = join7(scratch, "reporter.mjs");
-        const out = join7(scratch, `result-${count++}.json`);
-        writeFileSync4(reporter, NODE_REPORTER);
+        const reporter = join5(scratch, "reporter.mjs");
+        const out = join5(scratch, `result-${count++}.json`);
+        writeFileSync3(reporter, NODE_REPORTER);
         const flags = [...tsx ? ["--import=tsx"] : [], `--test-reporter=${pathToFileURL(reporter).href}`, `--test-reporter-destination=${out}`];
         for (const name of names ?? []) flags.push(`--test-name-pattern=${name.replaceAll(" > ", " ").replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&")}$`);
-        const done = await execute(exe, [...flags, join7(copy, test)], join7(copy, base2), scratch, timeoutMs, signal);
+        const done = await execute(exe, [...flags, join5(copy, test)], join5(copy, base2), scratch, timeoutMs, signal);
         return { ...done, tests: readTests(out) };
       }
     });
     return { ...from("", false), others: [...usesTsx ? [from(base, true)] : [], ...base ? [from(base, false)] : [], ...usesTsx && base ? [from("", true)] : []] };
   }
-  const runner = adapterFor(root, rel, readFileSync6(full, "utf8"));
+  const runner = adapterFor(root, rel, readFileSync4(full, "utf8"));
   if (runner) return runner;
   throw new UserError(
     "prove_fix cannot run this test file. It runs pytest, unittest, node:test, Jest, Vitest, go test, cargo test, JUnit through Maven or Gradle, dotnet test, PHPUnit, RSpec and Minitest. For anything else, run the test yourself and record the finding as fixed_unproven, with the command and result as the reason."
   );
 }
 
+// src/launch.ts
+var MANAGERS = ["npm", "npx", "pnpm", "yarn", "corepack"];
+var plain = /^[\w@.,/:=+\\-]*$/;
+function resolve2(root, git, command2) {
+  const [name, ...args] = command2;
+  if (/^node(\.exe)?$/.test(name)) return { exe: findProgram(root, "node") ?? process.execPath, args };
+  if (/^python3?(\.exe)?$/.test(name)) return { exe: pythonFor(root, git, "main.py"), args };
+  const exe = isAbsolute3(name) && !isInside(root, name) ? name : findProgram(root, name) ?? findOnPath(root, ...process.platform === "win32" ? [name + ".cmd", name + ".bat"] : [name]);
+  if (!exe) throw new UserError(name + " was not found on PATH. Start the application with a program such as node, python or go, and not with a file of the project.");
+  if (process.platform !== "win32" || !/\.(cmd|bat)$/i.test(exe)) return { exe, args };
+  if (!args.every((arg) => plain.test(arg))) throw new UserError(`${name} cannot be started with these arguments on Windows. Call the program behind it, for example node with its script.`);
+  return { exe: process.env.ComSpec ?? "cmd.exe", args: ["/d", "/s", "/c", `""${exe}" ${args.join(" ")}"`], verbatim: true };
+}
+function refuseInstall(command2, scripts) {
+  const installs = (text2) => /\b(?:npm|pnpm|yarn|bun)\s+(?:--?\S+\s+)*(?:ci|i|install|add|update|up|upgrade|dedupe|prune|rebuild|uninstall|remove|rm)\b|\byarn\s*(?:$|&&|;)/.test(text2);
+  const line = command2.join(" ");
+  const name = command2[0]?.replace(/\.(cmd|exe)$/, "") ?? "";
+  const called = MANAGERS.includes(name) ? Object.entries(scripts).filter(([script]) => command2.includes(script) || command2.includes(script.replace(/^(?:pre|post)/, ""))).map(([, text2]) => text2) : [];
+  if (name === "corepack" || [line, ...called].some(installs)) throw new UserError(`"${line}" installs packages. The rehearsal uses the packages that are installed already, so install them first and leave this out.`);
+}
+var passed = (...names) => Object.fromEntries(names.flatMap((name) => process.env[name] ? [[name, process.env[name]]] : []));
+function launch(root, git, command2, cwd, scratch, env2) {
+  const { exe, args, verbatim } = resolve2(root, git, command2);
+  const home = homedir3();
+  const child = spawn2(exe, args, {
+    cwd,
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+    detached: process.platform !== "win32",
+    ...verbatim && { windowsVerbatimArguments: true },
+    env: {
+      ...cleanEnv(scratch, { GOPATH: join6(home, "go"), CARGO_HOME: join6(home, ".cargo"), RUSTUP_HOME: join6(home, ".rustup"), GOPROXY: "off", GOTOOLCHAIN: "local", ...passed("GOPATH", "GOMODCACHE", "GOCACHE", "GOROOT", "CARGO_HOME", "RUSTUP_HOME", "JAVA_HOME", "LOCALAPPDATA") }),
+      NODE_ENV: "production",
+      ...env2
+    }
+  });
+  let output2 = "";
+  let exit = null;
+  const keep = (chunk) => output2 = (output2 + chunk.toString("utf8")).slice(-2e5);
+  child.stdout.on("data", keep);
+  child.stderr.on("data", keep);
+  const over = new Promise((done) => {
+    child.on("error", (error62) => {
+      output2 += error62.message;
+      exit ??= { code: -1 };
+      done();
+    });
+    child.on("exit", (code) => {
+      exit ??= { code };
+      setTimeout(done, 50);
+    });
+  });
+  const ended = async (ms) => {
+    let timer;
+    await Promise.race([over, new Promise((done) => timer = setTimeout(done, ms))]);
+    clearTimeout(timer);
+    return exit !== null;
+  };
+  return {
+    output: () => output2,
+    exit: () => exit,
+    ended,
+    signal: (name) => void (exit === null && child.kill(name)),
+    async kill() {
+      if (child.pid !== void 0) killTree(child.pid);
+      await ended(5e3);
+    }
+  };
+}
+
+// src/prove.ts
+import { constants, copyFileSync, cpSync, lstatSync as lstatSync4, mkdirSync as mkdirSync2, mkdtempSync, readdirSync as readdirSync4, readFileSync as readFileSync5, realpathSync as realpathSync3, rmSync as rmSync3, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync as writeFileSync4 } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname as dirname3, join as join7, relative as relative2, sep as sep2 } from "node:path";
+var MAX_FILES2 = 2e4;
+var MAX_BYTES = 500 * 1024 * 1024;
+var MAX_CALL_MS = 10 * 60 * 1e3;
+var MAX_PARTS = 20;
+var MAX_PARTS_MS = 90 * 1e3;
+function linkModules(root, dir, modules, target, link) {
+  const entries = readdirSync4(modules, { withFileTypes: true }).flatMap((entry) => entry.name.startsWith("@") && entry.isDirectory() ? readdirSync4(join7(modules, entry.name), { withFileTypes: true }).map((inner) => ({ name: join7(entry.name, inner.name), entry: inner })) : [{ name: entry.name, entry }]);
+  const own2 = /* @__PURE__ */ new Map();
+  for (const { name, entry } of entries) {
+    if (!entry.isSymbolicLink() || !statSync(join7(modules, name), { throwIfNoEntry: false })?.isDirectory()) continue;
+    const real = realpathSync3.native(join7(modules, name));
+    const rel = relative2(root, real);
+    if (!isInside(root, real) || rel.split(sep2).includes("node_modules")) continue;
+    const built = readdirSync4(real, { withFileTypes: true }).some((e) => e.isDirectory() && !/^(?:\.|node_modules$|coverage$)/.test(e.name) && !lstatSync4(join7(dir, rel, e.name), { throwIfNoEntry: false }));
+    if (!built && lstatSync4(join7(dir, rel), { throwIfNoEntry: false })) own2.set(name, join7(dir, rel));
+  }
+  if (own2.size === 0) return link(modules, target);
+  mkdirSync2(target);
+  for (const { name, entry } of entries) {
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+    mkdirSync2(dirname3(join7(target, name)), { recursive: true });
+    link(own2.get(name) ?? join7(modules, name), join7(target, name));
+  }
+}
+function copyTree(root, files, parent, name) {
+  const dir = join7(parent, name);
+  const links = [];
+  const link = (from, to) => {
+    symlinkSync(from, to, "junction");
+    links.push(to);
+  };
+  const now = /* @__PURE__ */ new Date();
+  mkdirSync2(dir);
+  for (const rel of files) {
+    if (!lstatSync4(join7(root, rel), { throwIfNoEntry: false })?.isFile()) continue;
+    mkdirSync2(dirname3(join7(dir, rel)), { recursive: true });
+    copyFileSync(join7(root, rel), join7(dir, rel), constants.COPYFILE_FICLONE);
+    utimesSync(join7(dir, rel), now, now);
+  }
+  for (const manifest of ["package.json", ...files.filter((rel) => rel.endsWith("/package.json"))]) {
+    const modules = join7(dirname3(join7(root, manifest)), "node_modules");
+    const target = join7(dirname3(join7(dir, manifest)), "node_modules");
+    if (!statSync(modules, { throwIfNoEntry: false })?.isDirectory() || lstatSync4(target, { throwIfNoEntry: false })) continue;
+    linkModules(root, dir, realpathSync3.native(modules), target, link);
+  }
+  for (const manifest of files.filter((rel) => /(^|\/)composer\.json$/.test(rel))) {
+    const vendor = join7(dirname3(join7(root, manifest)), "vendor");
+    const target = join7(dirname3(join7(dir, manifest)), "vendor");
+    if (!lstatSync4(join7(vendor, "autoload.php"), { throwIfNoEntry: false }) || lstatSync4(target, { throwIfNoEntry: false })) continue;
+    mkdirSync2(target);
+    for (const entry of readdirSync4(vendor, { withFileTypes: true })) {
+      const from = join7(vendor, entry.name);
+      if (entry.isDirectory() && entry.name !== "composer" && entry.name !== "bin") link(from, join7(target, entry.name));
+      else cpSync(from, join7(target, entry.name), { recursive: true });
+    }
+  }
+  return { dir, links };
+}
+var named = (run, name) => {
+  const exact = run.tests.filter((t) => t.name === name);
+  if (exact.length > 0) return exact;
+  const ends = (whole) => [".", " > ", "::"].some((mark) => whole.endsWith(mark + name));
+  const partly = run.tests.filter((t) => ends(t.name));
+  if (partly.length > 0) return partly;
+  const plain3 = (t) => /^([\w.]+)\[.*\]$/s.exec(t.name)?.[1] ?? "";
+  return run.tests.filter((t) => plain3(t) === name || ends(plain3(t)));
+};
+var readIf = (path2) => lstatSync4(path2, { throwIfNoEntry: false }) ? readFileSync5(path2) : null;
+function knowsItIsTested(before, after) {
+  const asks = /PYTEST_CURRENT_TEST|JEST_WORKER_ID|\bVITEST\b|NODE_TEST_CONTEXT|\btesting\.Testing\(\)|\bcfg!\(test\)|\b(?:NODE|RAILS|RACK|APP)_ENV["'\])]*\s*[!=]==?\s*["']test/g;
+  const count = (bytes) => bytes?.toString("utf8").match(asks)?.length ?? 0;
+  return count(after) > count(before);
+}
+function combine(tests) {
+  if (tests.length === 0) return "missing";
+  const failed = tests.filter((t) => t.outcome === "failed");
+  if (failed.length > 0) return failed.some((t) => t.assertion) ? "asserted" : "crashed";
+  return tests.some((t) => t.outcome === "skipped") ? "skipped" : "passed";
+}
+function judge(name, fixed, reverted) {
+  const lost = (run) => run.timed_out && named(run, name).length === 0;
+  if (fixed.some(lost)) return { result: "inconclusive", detail: "The test ran out of time with the fix in place." };
+  if (reverted.some(lost)) return { result: "inconclusive", detail: "Without the fix the test hangs. Give the test its own time limit, so that it fails with an assertion instead." };
+  const after = fixed.map((run) => combine(named(run, name)));
+  const before = reverted.map((run) => combine(named(run, name)));
+  if (after.some((s) => s === "skipped")) return { result: "inconclusive", detail: "The test was skipped, so it checked nothing." };
+  if (new Set(after).size > 1 || new Set(before).size > 1) return { result: "inconclusive", detail: "The test gives different results on the same code, or it depends on other tests in the file." };
+  if (after[0] !== "passed") return { result: "not_proven", detail: "The test does not pass with the fix in place." };
+  switch (before[0]) {
+    case "asserted":
+      return { result: "proven", detail: "Fails on an assertion without the fix and passes with it, twice each." };
+    case "crashed":
+      return { result: "weak", detail: "Without the fix the test crashes instead of failing an assertion. Assert on the bad outcome, so that a missing import cannot pass for proof." };
+    case "passed":
+      return { result: "not_proven", detail: "The test also passes without the fix. Either it does not check this defect, or it loads an installed copy of the code." };
+    default:
+      return { result: "inconclusive", detail: "Without the fix the test file could not run at all, often because it imports something the fix added. Test through code that exists in both versions." };
+  }
+}
+async function proveFixes(options) {
+  const { root, git, ledger, claims, signal } = options;
+  let { runner } = options;
+  const test = fileInside(root, options.testFile).rel;
+  const files = git.files().filter((rel) => !rel.startsWith(".productionize/"));
+  if (files.length > MAX_FILES2) throw new UserError(`The project has more than ${MAX_FILES2} files, too many to copy. Record the finding as fixed_unproven.`);
+  let bytes = 0;
+  for (const rel of files) bytes += lstatSync4(join7(root, rel), { throwIfNoEntry: false })?.size ?? 0;
+  if (bytes > MAX_BYTES) throw new UserError("The project is larger than 500 MB, too large to copy. Record the finding as fixed_unproven.");
+  if (!ledger.hasStart()) throw new UserError("There is no starting point to compare with. Run scan_repo before you change code.");
+  const start = ledger.start(git, files);
+  const tree = git.tree(start.base);
+  const originalOf = (rel) => {
+    const original = ledger.original(git, start, tree, rel);
+    if (rel !== test || !original) return original;
+    const mixed = oldCodeNewTests(original.toString("utf8").replaceAll("\r\n", "\n"), readFileSync5(join7(root, rel), "utf8").replaceAll("\r\n", "\n"));
+    return mixed === null ? original : Buffer.from(mixed);
+  };
+  const groups = /* @__PURE__ */ new Map();
+  const results = [];
+  const provenNow = /* @__PURE__ */ new Set();
+  for (const claim2 of claims) {
+    const finding = ledger.get(claim2.finding_id);
+    if (!options.force && finding.proof?.result === "proven" && finding.proof.test_file === test && finding.proof.test_name === claim2.test_name && isFresh(root, finding.proof)) {
+      results.push({ ...claim2, result: "proven", detail: "Proven earlier, and nothing it covers has changed." });
+      continue;
+    }
+    const fixFiles = finding.files.filter((rel) => !isTest(rel) && (rel !== test || rel.endsWith(".rs"))).sort();
+    const changed = fixFiles.filter((rel) => {
+      const original = originalOf(rel);
+      return (original ? hashOf(original) : null) !== hashFile(root, rel);
+    });
+    if (changed.length === 0) {
+      throw new UserError(`No file of finding ${finding.id} has changed since the start (${finding.files.join(", ")}). Fix it first, or use record_finding to list the files the fix changed.`);
+    }
+    const key = changed.join("\0");
+    if (!groups.has(key)) groups.set(key, { fixFiles: changed, claims: [] });
+    groups.get(key).claims.push(claim2);
+  }
+  if (groups.size === 0) return { results, parts: null };
+  const temp = realpathSync3.native(mkdtempSync(join7(tmpdir(), "productionize-")));
+  const scratch = join7(temp, "scratch");
+  mkdirSync2(scratch);
+  const links = [];
+  let total = 2 + groups.size * 2;
+  let done = 0;
+  const once = async (dir, names, limit, what) => {
+    if (signal?.aborted) throw new UserError("Cancelled.");
+    const run = await runner.run(dir, test, names, scratch, limit, signal);
+    options.onProgress?.(++done, total, what);
+    return run;
+  };
+  const pending = [...groups.values()].flatMap((group) => group.claims);
+  const tryParts = async (fixedDir, namesOf, limit, began) => {
+    const wins = pending.filter((claim2) => results.some((r) => r.result === "proven" && r.finding_id === claim2.finding_id && r.test_name === claim2.test_name));
+    if (wins.length === 0) return null;
+    const paths = [...new Set([...groups.values()].filter((group) => group.claims.some((claim2) => wins.includes(claim2))).flatMap((group) => group.fixFiles))];
+    const text2 = (bytes2) => bytes2.toString("utf8").replaceAll("\r\n", "\n");
+    const todo = paths.flatMap((rel) => {
+      const before = originalOf(rel);
+      const after = readIf(join7(fixedDir, rel));
+      if (!before || !after) return [];
+      const { lines, pieces: pieces2 } = codePieces(rel, text2(before), text2(after));
+      return pieces2.map((piece) => ({ rel, lines, piece }));
+    });
+    const mayUntil = Math.min(began + MAX_CALL_MS, Date.now() + MAX_PARTS_MS);
+    const unmissed = [];
+    let tried = 0;
+    if (todo.length > 1) {
+      const wanted = [...new Set(wins.flatMap((claim2) => namesOf.get(claim2.test_name)))];
+      const copy = copyTree(root, files, temp, "parts");
+      links.push(...copy.links);
+      total += Math.min(todo.length, MAX_PARTS);
+      for (const { rel, lines, piece } of todo.slice(0, MAX_PARTS)) {
+        if (Date.now() > mayUntil) break;
+        writeFileSync4(join7(copy.dir, rel), without(lines, piece));
+        const run = await once(copy.dir, wanted, limit, "Ran the tests without one part of the fix");
+        writeFileSync4(join7(copy.dir, rel), lines.join("\n"));
+        tried++;
+        if (wins.every((claim2) => combine(named(run, claim2.test_name)) === "passed")) {
+          unmissed.push({ rel, where: piece.to > piece.from + 1 ? `${rel}:${piece.from + 1}-${piece.to}` : `${rel}:${piece.from + 1}` });
+        }
+      }
+    } else tried = todo.length;
+    for (const id of new Set(wins.map((claim2) => claim2.finding_id))) {
+      const finding = ledger.get(id);
+      if (finding.proof) ledger.save({ ...finding, proof: { ...finding.proof, untested: unmissed.filter(({ rel }) => Object.hasOwn(finding.proof.files, rel)).map(({ where }) => where) } });
+    }
+    return { tried, total: todo.length, untested: untestedLines(root, ledger.all()).filter((where) => paths.includes(where.slice(0, where.lastIndexOf(":")))) };
+  };
+  try {
+    const fixedCopy = copyTree(root, files, temp, "fixed");
+    links.push(...fixedCopy.links);
+    const began = Date.now();
+    let whole = await once(fixedCopy.dir, null, options.timeoutMs, "Ran the test file with the fix");
+    let took = Date.now() - began;
+    let best = options.runner;
+    const works = (run) => pending.filter((claim2) => ["passed", "skipped"].includes(combine(named(run, claim2.test_name)))).length;
+    for (const other of options.runner.others ?? []) {
+      if (whole.timed_out || works(whole) === pending.length) break;
+      runner = other;
+      const start2 = Date.now();
+      total++;
+      const run = await once(fixedCopy.dir, null, options.timeoutMs, "Started the test file in another way");
+      if (works(run) > works(whole)) [whole, took, best] = [run, Date.now() - start2, other];
+    }
+    runner = best;
+    const limit = Math.min(options.timeoutMs, Math.max(1e4, 4 * took));
+    const names = whole.tests.map((t) => t.name);
+    const fullNames = /* @__PURE__ */ new Map();
+    for (const { test_name } of pending) {
+      const found = [...new Set(named(whole, test_name).map((t) => t.name))];
+      const matches = new Set(found.map((name) => name.replace(/\[.*\]$/, "")));
+      fullNames.set(test_name, found.length > 0 ? found : [test_name]);
+      if (matches.size === 1 || matches.size === 0 && whole.timed_out) continue;
+      const listed = names.length > 0 ? ` Tests found: ${names.slice(0, 40).join("; ")}` : ` No test ran. If the project starts its tests in another way, run the test yourself and record the finding as fixed_unproven. End of the output: ${whole.tail.slice(-800)}`;
+      throw new UserError(`${matches.size === 0 ? "No test is" : "More than one test is"} called "${test_name}" in ${test}.${listed}`);
+    }
+    const fixed = [whole];
+    if (!whole.timed_out) fixed.push(await once(fixedCopy.dir, [...new Set([...fullNames.values()].flat())], limit, "Ran the named tests with the fix again"));
+    let index = 0;
+    for (const group of groups.values()) {
+      if (Date.now() - began > MAX_CALL_MS) {
+        const verdict = { result: "inconclusive", detail: "Not tried: this call used its 10 minutes. Call prove_fix again for these." };
+        for (const claim2 of group.claims) {
+          results.push({ ...claim2, ...verdict });
+          const finding = ledger.get(claim2.finding_id);
+          if (options.force && finding.proof) ledger.save({ ...finding, proof: { ...finding.proof, ...verdict } });
+        }
+        continue;
+      }
+      const copy = copyTree(root, files, temp, `reverted-${index++}`);
+      links.push(...copy.links);
+      for (const rel of group.fixFiles) {
+        const original = originalOf(rel);
+        if (original) {
+          mkdirSync2(dirname3(join7(copy.dir, rel)), { recursive: true });
+          writeFileSync4(join7(copy.dir, rel), original);
+        } else rmSync3(join7(copy.dir, rel), { force: true });
+      }
+      const wanted = [...new Set(group.claims.flatMap((claim2) => fullNames.get(claim2.test_name)))];
+      const shared2 = [];
+      for (let i = 0; i < 2 && !shared2[0]?.timed_out; i++) shared2.push(await once(copy.dir, wanted, limit, "Ran the named tests without the fix"));
+      for (const claim2 of group.claims) {
+        let reverted = shared2;
+        if (wanted.length > 1 && (shared2[0].timed_out || named(shared2[0], claim2.test_name).length === 0)) {
+          reverted = [];
+          for (let i = 0; i < 2 && !reverted[0]?.timed_out; i++) reverted.push(await once(copy.dir, fullNames.get(claim2.test_name), limit, "Ran one test without the fix"));
+        }
+        let verdict = judge(claim2.test_name, fixed, reverted);
+        const asks = verdict.result === "proven" && group.fixFiles.find((rel) => knowsItIsTested(originalOf(rel), readIf(join7(fixedCopy.dir, rel))));
+        if (asks) verdict = { result: "weak", detail: `The fix in ${asks} asks whether it runs inside a test, so the test does not show what happens in production.` };
+        results.push({ ...claim2, ...verdict });
+        const finding = ledger.get(claim2.finding_id);
+        const holds2 = provenNow.has(finding.id) || !options.force && finding.proof?.result === "proven" && isFresh(root, finding.proof);
+        if (verdict.result === "proven") provenNow.add(finding.id);
+        else if (holds2) continue;
+        ledger.save({
+          ...finding,
+          proof: {
+            ...verdict,
+            test_file: test,
+            test_name: claim2.test_name,
+            test_hash: hashFile(root, test),
+            files: Object.fromEntries(group.fixFiles.map((rel) => [rel, hashFile(root, rel)])),
+            at: (/* @__PURE__ */ new Date()).toISOString()
+          }
+        });
+      }
+    }
+    return { results, parts: await tryParts(fixedCopy.dir, fullNames, limit, began) };
+  } finally {
+    for (const link of links) unlinkSync(link);
+    rmSync3(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+}
+
+// src/rehearse.ts
+var command = external_exports.array(external_exports.string().max(500)).min(1).max(40);
+var callSchema = external_exports.object({
+  name: external_exports.string().min(1).max(80).describe("What it does, for example create invoice"),
+  method: external_exports.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
+  path: external_exports.string().startsWith("/").max(1e3).describe("May hold {name} of a saved value"),
+  headers: external_exports.record(external_exports.string(), external_exports.string().max(2e3)).optional(),
+  body: external_exports.unknown().optional().describe("JSON body. Strings may hold {name} of a saved value"),
+  raw_body: external_exports.string().max(1e4).optional().describe("Instead of body, for anything that is not JSON, such as an upload"),
+  status: external_exports.number().int().min(100).max(599).describe("The status a correct answer has"),
+  save: external_exports.record(external_exports.string().regex(/^\w{1,40}$/), external_exports.string().max(200)).optional().describe('Values for later requests, from the JSON answer: {"id": "data.id"}'),
+  only_once: external_exports.boolean().optional().describe("Doing it twice would do harm, such as a payment"),
+  calls_service: external_exports.boolean().optional().describe("It needs another service, and its answer depends on what that service says")
+});
+var recipeSchema = external_exports.object({
+  build: external_exports.array(command).max(5).optional().describe('Commands that build it, such as [["npm", "run", "build"]]. Packages have to be installed already'),
+  migrate: command.optional().describe("Command that brings an empty database up to date"),
+  seed: command.optional().describe("Command that puts test users or data in the migrated database, when requests cannot create them. It runs in the copy, so python -c or node -e with the project's own modules works"),
+  start: command.describe('The program itself, as the container would start it: ["node", "src/server.js"], not npm start'),
+  env: external_exports.record(external_exports.string().regex(/^\w{1,100}$/), external_exports.string().max(2e3)).describe("Settings with test values. {port} is the port to listen on, {dir} an empty folder for data, {service} the address of a stand-in for other services. Never a real secret or a real service"),
+  required: external_exports.array(external_exports.string().max(100)).max(20).describe("Names in env that production must set. The application should refuse to start without them"),
+  health: external_exports.string().startsWith("/").max(200).describe("Path that answers 2xx when it is ready"),
+  requests: external_exports.array(callSchema).max(30).describe("Normal use, in order, starting from an empty database"),
+  service_answer: external_exports.object({ status: external_exports.number().int(), body: external_exports.unknown() }).optional().describe("What the stand-in service answers when all is well"),
+  keeps: external_exports.object({ request: external_exports.string().describe("Name of a GET request"), contains: external_exports.string().min(1).max(300) }).optional().describe("Proof that data survives a restart: this request, asked again afterwards, has this text in its answer"),
+  other_user: external_exports.record(external_exports.string(), external_exports.string().max(2e3)).optional().describe(`Login headers of a second user or customer, to try the first one's data with: {"authorization": "Bearer {other_token}"}. seed or the requests have to create that user`),
+  next_migration: external_exports.object({ file: external_exports.string().max(300), content: external_exports.string().max(2e3) }).optional().describe("A small example of the next migration, such as one that adds a column. It is put in the copy only, to see whether the next deploy works"),
+  answer_within_seconds: external_exports.number().min(1).max(60).default(30).describe("Longest wait a caller accepts when another service hangs: the limit of the load balancer or client, if the project states one"),
+  start_within_seconds: external_exports.number().min(1).max(120).default(30),
+  accepted: external_exports.record(external_exports.string(), external_exports.string().min(10).max(500)).optional().describe("A failed check that is right for this project, with the reason. A person has to confirm it")
+});
+var CHECKS = {
+  build: "It builds from a clean copy",
+  migrate: "Migrations run on an empty database, and a second time",
+  next_migration: "The next migration can be added and deployed",
+  start: "It starts and reports that it is ready",
+  requests: "Normal requests get the right answers",
+  settings: "It refuses to start without a required setting, and names it",
+  access: "Requests that carry a login fail without it",
+  isolation: "One user cannot reach the data of another",
+  bad_input: "Wrong input gets a 4xx answer and does not crash it",
+  error_text: "Error answers do not show code or paths",
+  body_limit: "It stops reading a very large body",
+  service_fails: "It does not report success when another service fails",
+  service_hangs: "It answers in time, and stays alive, when another service hangs",
+  only_once: "The same request sent five times at once is carried out once",
+  burst: "It answers many requests at once",
+  shutdown: "On SIGTERM it finishes the request in progress and exits",
+  restart: "Data is still there after a restart",
+  upgrade: "A database with data from the previous version still works",
+  rollback: "The previous version still works on the new database",
+  secrets: "Its log holds no secrets"
+};
+var rehearsalSchema = external_exports.object({
+  schema: external_exports.literal(1),
+  at: external_exports.string(),
+  platform: external_exports.string(),
+  /** Hash of all files that are not tests, so that a later change makes the result old. */
+  code: external_exports.string(),
+  recipe: recipeSchema,
+  checks: external_exports.array(external_exports.object({ check: external_exports.enum(Object.keys(CHECKS)), result: external_exports.enum(["pass", "fail", "unknown", "accepted"]), detail: external_exports.string() }))
+});
+var codeHash = (root, git) => {
+  const hash2 = createHash4("sha256");
+  for (const rel of git.files()) if (!isTest(rel) && !/^\.productionize\/|\.md$/.test(rel)) hash2.update(rel + "\0" + hashFile(root, rel) + "\n");
+  return hash2.digest("hex");
+};
+var pick2 = (value, path2) => path2.split(".").reduce((at, key) => at?.[key], value);
+function last(text2, length = 300) {
+  const lines = text2.split("\n").map((line) => line.trim()).filter((line) => line && !/^at |ExperimentalWarning|--trace-warnings/.test(line));
+  const telling = lines.filter((line) => /error|exception|cannot|can't|fail|missing|required|refused|denied|not found/i.test(line));
+  return (telling.length > 0 ? telling : lines).slice(-3).join(" ").replace(/\s+/g, " ").slice(0, length);
+}
+function fill(value, values) {
+  if (typeof value === "string") {
+    const whole = /^\{(\w+)\}$/.exec(value)?.[1];
+    if (whole !== void 0 && values.has(whole)) return values.get(whole);
+    return value.replace(/\{(\w+)\}/g, (text2, name) => values.has(name) ? String(values.get(name)) : text2);
+  }
+  if (Array.isArray(value)) return value.map((item) => fill(item, values));
+  if (typeof value === "object" && value !== null) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fill(item, values)]));
+  return value;
+}
+var toCall = (request, values) => ({
+  method: request.method,
+  path: String(fill(request.path, values)),
+  ...request.headers && { headers: Object.fromEntries(Object.entries(request.headers).map(([name, value]) => [name, String(fill(value, values))])) },
+  ...request.raw_body !== void 0 ? { body: String(fill(request.raw_body, values)) } : request.body !== void 0 && { body: JSON.stringify(fill(request.body, values)) }
+});
+var LOGIN = /^(?:authorization|cookie|x-api-key|x-auth-token|api-key)$/i;
+var commandsOf = (recipe) => [...recipe.build ?? [], ...recipe.migrate ? [recipe.migrate] : [], ...recipe.seed ? [recipe.seed] : [], recipe.start];
+var ADD = {
+  build: "build, if it has to be built",
+  migrate: "migrate",
+  next_migration: "next_migration",
+  settings: "required, with every setting that production must have",
+  access: "a login header in the requests",
+  isolation: "other_user, and a request with the ID of a saved item in its path",
+  bad_input: "a request with a body",
+  burst: "a GET request",
+  restart: "keeps",
+  service_fails: "{service} in env, and calls_service on the requests that need it",
+  service_hangs: "the same",
+  only_once: "only_once on a request that calls the service, such as a payment"
+};
+function exampleMigration(files) {
+  const newest = files.filter((rel) => /migrat[^/]*\/[^/]+\.sql$/i.test(rel) && !/down\.sql$/i.test(rel)).sort().at(-1);
+  if (!newest) return void 0;
+  const name = posix4.basename(newest);
+  const digits = /^\d+/.exec(name)?.[0];
+  const next = digits ? String(BigInt(digits) + 1n).padStart(digits.length, "0") + "_productionize_example.sql" : "zzz_productionize_example.sql";
+  return { file: posix4.join(posix4.dirname(newest), next), content: "CREATE TABLE productionize_example (id INTEGER);\n" };
+}
+async function rehearse({ root, git, ledger, recipe, signal, onProgress }) {
+  if (sandboxed()) throw new UserError("The rehearsal has to reach the application on a local port, and cannot do that through --sandbox. Start the server without it, or leave the rehearsal out.");
+  const scripts = existsSync3(join8(root, "package.json")) ? JSON.parse(readFileSync6(join8(root, "package.json"), "utf8")).scripts ?? {} : {};
+  for (const line of commandsOf(recipe)) refuseInstall(line, scripts);
+  for (const name of recipe.required) if (!(name in recipe.env)) throw new UserError(`${name} is listed as required but has no test value in env.`);
+  if (recipe.next_migration && (posix4.isAbsolute(recipe.next_migration.file) || posix4.normalize(recipe.next_migration.file).startsWith("..") || existsSync3(join8(root, recipe.next_migration.file)))) throw new UserError("next_migration needs the path of a new file in the project.");
+  const files = git.files().filter((rel) => !rel.startsWith(".productionize/"));
+  const nextMigration = recipe.next_migration ?? exampleMigration(files);
+  let size = 0;
+  for (const rel of files) size += lstatSync5(join8(root, rel), { throwIfNoEntry: false })?.size ?? 0;
+  if (files.length > 2e4 || size > 500 * 1024 * 1024) throw new UserError("The project is too large to copy.");
+  const code = codeHash(root, git);
+  const temp = realpathSync4.native(mkdtempSync2(join8(tmpdir2(), "productionize-")));
+  const scratch = join8(temp, "scratch");
+  mkdirSync3(scratch);
+  const { dir: copy, links } = copyTree(root, files, temp, "app");
+  const answer2 = recipe.service_answer;
+  const service = await new Stub(answer2?.status ?? 200, JSON.stringify(answer2?.body ?? {})).open();
+  const alive = /* @__PURE__ */ new Set();
+  const results = /* @__PURE__ */ new Map();
+  const set2 = (check2, result, detail) => {
+    if (results.get(check2)?.result === "fail") return;
+    const reason = result === "fail" ? recipe.accepted?.[check2] : void 0;
+    results.set(check2, { check: check2, result: reason ? "accepted" : result, detail: reason ? `${detail} Accepted: ${reason}` : detail });
+    onProgress?.(results.size, Object.keys(CHECKS).length, CHECKS[check2]);
+  };
+  const stopped = () => {
+    if (signal?.aborted) throw new UserError("Cancelled.");
+  };
+  let folders = 0;
+  const newDir = () => {
+    const dir = join8(temp, "data-" + folders++);
+    mkdirSync3(dir);
+    return dir;
+  };
+  const settings = (port, dir) => /* @__PURE__ */ new Map([["port", port], ["dir", dir.replaceAll("\\", "/")], ["service", `http://127.0.0.1:${service.port}`]]);
+  const envFor = (port, dir, without2) => Object.fromEntries(Object.entries(recipe.env).filter(([name]) => name !== without2).map(([name, value]) => [name, String(fill(value, settings(port, dir)))]));
+  const once = async (line, dir, ms, where = copy) => {
+    stopped();
+    const run = launch(root, git, line, where, scratch, envFor(0, dir));
+    alive.add(run);
+    const done = await run.ended(ms);
+    await run.kill();
+    alive.delete(run);
+    return { ok: done && run.exit()?.code === 0, why: done ? `exit code ${run.exit()?.code}` : "it did not end in time", output: run.output() };
+  };
+  const start = async (dir, without2, where = copy) => {
+    stopped();
+    const port = await freePort();
+    const run = launch(root, git, recipe.start, where, scratch, envFor(port, dir, without2));
+    alive.add(run);
+    const until = Date.now() + recipe.start_within_seconds * 1e3;
+    let ready = false;
+    while (!ready && Date.now() < until && !await run.ended(100)) {
+      const reply = await send(port, { method: "GET", path: recipe.health }, 2e3);
+      ready = reply !== null && reply.status >= 200 && reply.status < 300;
+    }
+    return { run, port, ready };
+  };
+  const stop = async (run) => {
+    await run.kill();
+    alive.delete(run);
+  };
+  let seedError = "";
+  const seed = async (dir, where = copy) => {
+    if (!recipe.seed) return true;
+    const done = await once(recipe.seed, dir, 6e4, where);
+    if (!done.ok) seedError = `${done.why}. ${last(done.output)}`;
+    return done.ok;
+  };
+  const healthy = async (port, ms = 5e3) => {
+    const reply = await send(port, { method: "GET", path: recipe.health }, ms);
+    return reply !== null && reply.status < 500;
+  };
+  const seen = [];
+  const secrets = /* @__PURE__ */ new Set();
+  const walk2 = async (port, dir, around) => {
+    const values = settings(port, dir);
+    for (const [name, value] of Object.entries(envFor(port, dir))) values.set(name, value);
+    const calls2 = [];
+    for (const request of recipe.requests) {
+      stopped();
+      const call = toCall(request, values);
+      const go = () => send(port, call, recipe.answer_within_seconds * 1e3);
+      const reply = around ? await around(request, go) : await go();
+      if (reply === void 0) continue;
+      if (reply?.status !== request.status) return { calls: calls2, values, wrong: `${request.name}: expected ${request.status}, got ${reply ? reply.status + " " + last(reply.body, 200) : "no answer"}` };
+      calls2.push({ request, call, reply });
+      let json2;
+      try {
+        json2 = JSON.parse(reply.body);
+      } catch {
+      }
+      for (const [name, path2] of Object.entries(request.save ?? {})) {
+        const value = pick2(json2, path2);
+        if (value === void 0) return { calls: calls2, values, wrong: `${request.name}: the answer has no "${path2}"` };
+        values.set(name, value);
+        if (typeof value === "string" && value.length >= 12 && /key|token|secret|password/i.test(name + path2)) secrets.add(value);
+      }
+    }
+    return { calls: calls2, values, wrong: null };
+  };
+  const previousVersion = () => {
+    const begin = ledger.start(git, files);
+    const tree = git.tree(begin.base);
+    const old = /* @__PURE__ */ new Map();
+    for (const rel of /* @__PURE__ */ new Set([...files, ...tree.keys()])) {
+      if (rel.startsWith(".productionize/") || isTest(rel) || rel.endsWith(".md")) continue;
+      const blob = tree.get(rel);
+      if (blob && !Object.hasOwn(begin.dirty, rel) && existsSync3(join8(root, rel)) && sameAsBlob(readFileSync6(join8(root, rel)), blob)) continue;
+      const was = ledger.original(git, begin, tree, rel);
+      if ((was && hashOf(was)) !== hashFile(root, rel)) old.set(rel, was);
+    }
+    if (old.size === 0) return null;
+    const made = copyTree(root, files, temp, "previous");
+    links.push(...made.links);
+    for (const [rel, was] of old) {
+      const path2 = join8(made.dir, rel);
+      if (was === null) rmSync4(path2, { force: true });
+      else {
+        mkdirSync3(dirname4(path2), { recursive: true });
+        writeFileSync5(path2, was);
+      }
+    }
+    return made.dir;
+  };
+  try {
+    for (const [name, value] of Object.entries(envFor(0, ""))) if (/secret|token|password|passwd|(?:^|_)key$|api_?key/i.test(name) && value.length >= 6) secrets.add(value);
+    if (!recipe.build?.length) set2("build", "unknown", "No build command was given.");
+    for (const line of recipe.build ?? []) {
+      const done = await once(line, newDir(), 3e5);
+      if (!done.ok) set2("build", "fail", `${line.join(" ")}: ${done.why}. ${last(done.output)}`);
+    }
+    if (!results.has("build")) set2("build", "pass", "Files that git ignores were not there, and it still built.");
+    const prepared = async () => {
+      const dir2 = newDir();
+      const done = recipe.migrate ? await once(recipe.migrate, dir2, 12e4) : null;
+      if (done?.ok !== false) await seed(dir2);
+      return { dir: dir2, done };
+    };
+    const dir = newDir();
+    const first = recipe.migrate ? await once(recipe.migrate, dir, 12e4) : null;
+    if (!recipe.migrate) set2("migrate", "unknown", "No migration command was given.");
+    else if (!first.ok) set2("migrate", "fail", `On an empty database: ${first.why}. ${last(first.output)}`);
+    else {
+      const again = await once(recipe.migrate, dir, 12e4);
+      set2("migrate", again.ok ? "pass" : "fail", again.ok ? "Both runs ended with code 0." : `The second run failed, as it would on the next deploy: ${again.why}. ${last(again.output)}`);
+    }
+    if (!nextMigration || !recipe.migrate || results.get("migrate").result !== "pass") set2("next_migration", "unknown", recipe.migrate ? "No example was given, or the migrations of today do not run." : "No migration command was given.");
+    else {
+      const added = join8(copy, nextMigration.file);
+      mkdirSync3(dirname4(added), { recursive: true });
+      writeFileSync5(added, nextMigration.content);
+      const there = newDir();
+      const one = await once(recipe.migrate, there, 12e4);
+      const two = one.ok ? await once(recipe.migrate, there, 12e4) : one;
+      rmSync4(added);
+      set2("next_migration", one.ok ? two.ok ? "pass" : "fail" : "unknown", !one.ok ? `The example itself does not run: ${last(one.output)}` : two.ok ? "It ran, and so did the deploy after it." : `With one more migration, the deploy after it fails: ${two.why}. ${last(two.output)}`);
+    }
+    const seeded = first?.ok === false ? true : await seed(dir);
+    let { run, port, ready } = await start(dir);
+    if (!ready) {
+      set2("start", "fail", `${run.exit() ? `It ended with code ${run.exit().code}` : `${recipe.health} was not ready after ${recipe.start_within_seconds} s`}. ${last(run.output())}`);
+      for (const check2 of Object.keys(CHECKS)) if (!results.has(check2)) set2(check2, "unknown", "The application never became ready, so this shows nothing.");
+      return { schema: 1, at: (/* @__PURE__ */ new Date()).toISOString(), platform: process.platform, code, recipe, checks: order(results) };
+    }
+    set2("start", "pass", `${recipe.health} answered.`);
+    const normal = await walk2(port, dir);
+    const works = normal.wrong === null && recipe.requests.length > 0;
+    if (!seeded && !works) set2("requests", "fail", "The seed command failed. " + seedError);
+    set2("requests", works ? "pass" : recipe.requests.length === 0 ? "unknown" : "fail", works ? `${normal.calls.length} requests.` : normal.wrong ?? "No requests were given.");
+    const after = "It rests on the normal requests, and those did not all work.";
+    const closed = normal.calls.filter(({ call }) => Object.keys(call.headers ?? {}).some((name) => LOGIN.test(name)));
+    if (closed.length === 0) set2("access", "unknown", "No request carries a login header.");
+    for (const { request, call } of closed) {
+      const reply = await send(port, { ...call, headers: Object.fromEntries(Object.entries(call.headers).filter(([name]) => !LOGIN.test(name))) }, 1e4);
+      if (reply && reply.status < 400) set2("access", "fail", `${request.name} answers ${reply.status} without its login.`);
+    }
+    if (!results.has("access")) set2("access", "pass", `${closed.length} requests were refused without their login. `);
+    const saved = new Set(recipe.requests.flatMap((request) => Object.keys(request.save ?? {})));
+    const names = (value) => [...(JSON.stringify(value) ?? "").matchAll(/\{(\w+)\}/g)].map((match) => match[1]).filter((name) => saved.has(name));
+    const personal = closed.filter(({ request }) => names([request.path, request.body]).length > 0);
+    const login = Object.entries(recipe.other_user ?? {}).map(([name, value]) => [name, String(fill(value, normal.values))]);
+    if (login.length === 0) set2("isolation", "unknown", "The recipe has no second user.");
+    else if (personal.length === 0) set2("isolation", "unknown", "No request with a login names a saved item, such as /invoices/{invoice}.");
+    else if (login.some(([, value]) => /\{\w+\}/.test(value))) set2("isolation", "unknown", "other_user names a value that no request saved.");
+    else {
+      const own2 = new Set(login.map(([name]) => name.toLowerCase()));
+      const other = (call) => ({ ...call, headers: { ...Object.fromEntries(Object.entries(call.headers ?? {}).filter(([name]) => !own2.has(name.toLowerCase()))), ...Object.fromEntries(login) } });
+      const general = closed.filter((call) => !personal.includes(call) && call.request.method === "GET");
+      let known = general.length === 0;
+      for (const { call, request } of general) known ||= (await send(port, other(call), 1e4))?.status === request.status;
+      const open2 = [];
+      for (const { request, call } of personal) {
+        const reply = await send(port, other(call), 1e4);
+        if (reply && reply.status < 400) open2.push(`${request.name} (${reply.status})`);
+      }
+      if (open2.length > 0) set2("isolation", "fail", `A second user can use the items of the first: ${open2.join(", ")}.`);
+      else if (!known) set2("isolation", "unknown", "The login of the second user works nowhere, so being refused shows nothing.");
+      else set2("isolation", "pass", `${personal.length} requests for the first user's items were refused for the second.`);
+    }
+    const withBody = normal.calls.filter(({ call }) => call.body !== void 0);
+    const withJson = withBody.filter(({ request }) => request.raw_body === void 0);
+    let tried = 0;
+    const wrong = [];
+    for (const { request, call } of withJson) {
+      for (const [what, body] of wrongBodies(call.body)) {
+        stopped();
+        tried++;
+        const reply = await send(port, { ...call, body }, 1e4);
+        if (reply && reply.status >= 400 && /(?:\n|\\n)\s+at \S|Traceback \(most recent|\.(?:[cm]?[jt]sx?|py|go|rb|php|java|cs|rs):\d+/.test(reply.body)) set2("error_text", "fail", `${request.name} with ${what}: the answer shows where in the code it failed.`);
+        if (reply && reply.status < 500) continue;
+        const died = await run.ended(300);
+        wrong.push(`${request.name} with ${what}: ${died ? "the process ended" : reply ? "answered " + reply.status : "no answer in 10 s"}`);
+        if (died) {
+          seen.push(run.output());
+          await stop(run);
+          ({ run, port, ready } = await start(dir));
+        }
+        if (!ready || reply === null) break;
+      }
+      if (!ready) break;
+    }
+    if (wrong.length > 0) set2("bad_input", "fail", wrong.slice(0, 6).join("; ") + (wrong.length > 6 ? `; and ${wrong.length - 6} more` : "") + ".");
+    else set2("bad_input", tried ? "pass" : "unknown", tried ? `${tried} wrong bodies got an answer below 500.` : "No request has a JSON body.");
+    if (!results.has("error_text")) set2("error_text", tried ? "pass" : "unknown", tried ? "No stack trace or file name in the answers." : "No request has a body.");
+    if (withBody.length === 0) set2("body_limit", "unknown", "No request has a body.");
+    else if (ready) {
+      const taken = await flood(port, withBody[0].call, 64 * 1024 * 1024, 3e4);
+      const all2 = taken >= 60 * 1024 * 1024;
+      set2("body_limit", all2 ? "fail" : "pass", all2 ? `${withBody[0].request.name} read all of a 64 MB body. A few of these at once use up the memory. A proxy in front may have a limit; the application has none.` : `It stopped after about ${Math.round(taken / 1024 / 1024)} MB.`);
+      if (await run.ended(300)) {
+        set2("bad_input", "fail", `The process ended when a client sent 64 MB to ${withBody[0].request.name} and hung up.`);
+        ({ run, port, ready } = await start(dir));
+      }
+    }
+    const reads = normal.calls.filter(({ call }) => call.method === "GET");
+    if (reads.length > 0 && ready) {
+      const times = [];
+      let bad = 0;
+      await Promise.all(Array.from({ length: 20 }, async (_, lane) => {
+        for (let i = 0; i < 15; i++) {
+          const { call, request } = reads[(lane + i) % reads.length];
+          const reply = await send(port, call, 15e3);
+          if (reply?.status === request.status) times.push(reply.ms);
+          else bad++;
+        }
+      }));
+      times.sort((a, b) => a - b);
+      set2("burst", bad === 0 ? "pass" : "fail", bad === 0 ? `300 reads, 20 at a time. 95 of 100 took at most ${times[Math.floor(times.length * 0.95)]} ms on this machine. This is no measure of capacity.` : `${bad} of 300 reads, 20 at a time, went wrong.`);
+    } else set2("burst", "unknown", "No GET request to repeat.");
+    const kept = recipe.keeps && normal.calls.find(({ request }) => request.name === recipe.keeps.request && request.method === "GET");
+    const before = kept && ready ? await send(port, kept.call, 1e4) : null;
+    seen.push(run.output());
+    await stop(run);
+    ({ run, port, ready } = await start(dir));
+    if (!recipe.keeps) set2("restart", "unknown", "The recipe does not say what should be kept.");
+    else if (!kept || !before?.body.includes(recipe.keeps.contains)) set2("restart", "unknown", "The text was not there before the restart either, so this shows nothing.");
+    else if (!ready) set2("restart", "fail", "It did not start again with the data of the last run. " + last(run.output()));
+    else {
+      const reply = await send(port, kept.call, 1e4);
+      const there = reply?.body.includes(recipe.keeps.contains) ?? false;
+      set2("restart", there ? "pass" : "fail", there ? "The process was killed, and the data was there afterwards." : `After a restart, ${recipe.keeps.request} no longer has "${recipe.keeps.contains}".`);
+    }
+    if (process.platform === "win32") set2("shutdown", "unknown", "Windows has no SIGTERM. Run it on Linux, for example in CI: productionize rehearse.");
+    else if (!ready) set2("shutdown", "unknown", "It did not start again.");
+    else {
+      const idle = connect2(port, "127.0.0.1").on("error", () => {
+      });
+      idle.write(`GET ${recipe.health} HTTP/1.1\r
+host: 127.0.0.1\r
+\r
+`);
+      const slow = withBody.find(({ request }) => request.status < 300 && !request.calls_service);
+      const status = slow ? await sendInHalves(port, slow.call, async () => {
+        await run.ended(300);
+        run.signal("SIGTERM");
+        await run.ended(700);
+      }, 15e3) : (run.signal("SIGTERM"), 0);
+      const gone = await run.ended(2e4);
+      idle.destroy();
+      if (status === null) set2("shutdown", "fail", `A ${slow.request.name} that was in progress got no answer.`);
+      else if (!gone) set2("shutdown", "fail", "It was still running 20 s after SIGTERM. The platform would kill it.");
+      else set2("shutdown", "pass", slow ? `The request in progress got ${status}, and the process ended.` : "The process ended. No request was in progress, because none has a body.");
+    }
+    seen.push(run.output());
+    await stop(run);
+    if (!works || !recipe.requests.some((request) => request.calls_service)) for (const check2 of ["service_fails", "service_hangs"]) set2(check2, "unknown", works ? "No request is marked as calling another service." : after);
+    else for (const [check2, mode] of [["service_fails", "fail"], ["service_hangs", "hang"]]) {
+      const fresh = await prepared();
+      const app = await start(fresh.dir);
+      if (!app.ready) set2(check2, "unknown", "It did not start.");
+      else await walk2(app.port, fresh.dir, async (request, go) => {
+        if (!request.calls_service) return go();
+        service.mode = mode;
+        service.calls = 0;
+        const asked = go();
+        const live = mode === "hang" ? await healthy(app.port) : true;
+        const reply = await asked;
+        service.mode = "answer";
+        if (service.calls === 0) set2(check2, "unknown", `${request.name} never called {service}, so this shows nothing.`);
+        else if (reply === null) set2(check2, "fail", `${request.name} gave no answer within ${recipe.answer_within_seconds} s.`);
+        else if (reply.status < 400) set2(check2, "fail", `${request.name} answered ${reply.status} although the service ${mode === "fail" ? "answered 503" : "never answered"}.`);
+        else if (!live) set2(check2, "fail", `While ${request.name} waited, ${recipe.health} did not answer either.`);
+        else if (!results.has(check2)) set2(check2, "pass", `${request.name} answered ${reply.status}.`);
+        return void 0;
+      });
+      if (!results.has(check2)) set2(check2, "unknown", "The requests before it did not work.");
+      service.mode = "answer";
+      seen.push(app.run.output());
+      await stop(app.run);
+    }
+    const single = recipe.requests.find((request) => request.only_once && request.calls_service);
+    if (!works || !single) set2("only_once", "unknown", works ? "No request is marked with both only_once and calls_service." : after);
+    else {
+      const fresh = await prepared();
+      const app = await start(fresh.dir);
+      if (app.ready) await walk2(app.port, fresh.dir, async (request, go) => {
+        if (request !== single) return go();
+        service.mode = "slow";
+        service.keys = [];
+        await Promise.all([go(), go(), go(), go(), go()]);
+        service.mode = "answer";
+        const orders = new Set(service.keys.map((key, index) => key ?? index)).size;
+        set2("only_once", orders === 0 ? "unknown" : orders === 1 ? "pass" : "fail", orders === 0 ? "The service was never called." : orders === 1 ? `The service was called ${service.keys.length === 1 ? "once" : "several times with one idempotency key"}.` : `${request.name}, sent five times at once, made ${orders} separate calls to the service.`);
+        return void 0;
+      });
+      if (!results.has("only_once")) set2("only_once", "unknown", "The requests before it did not work.");
+      seen.push(app.run.output());
+      await stop(app.run);
+    }
+    const previous = ledger?.hasStart() ? previousVersion() : null;
+    if (!previous || !recipe.migrate) for (const check2 of ["upgrade", "rollback"]) set2(check2, "unknown", recipe.migrate ? "There is no earlier version to compare with, or nothing has changed since." : "No migration command was given.");
+    else {
+      const own2 = newDir();
+      const made = await once(recipe.migrate, own2, 12e4, previous);
+      if (made.ok) await seed(own2, previous);
+      const old = made.ok ? await start(own2, void 0, previous) : null;
+      if (!old?.ready) for (const check2 of ["upgrade", "rollback"]) set2(check2, "unknown", "The previous version does not start with this recipe.");
+      else {
+        const usual = await walk2(old.port, own2);
+        const text2 = recipe.keeps?.contains;
+        const shows = async (where, list) => {
+          const call = list.calls.find(({ request }) => request.name === recipe.keeps?.request)?.call;
+          return text2 !== void 0 && call !== void 0 && ((await send(where, call, 1e4))?.body.includes(text2) ?? false);
+        };
+        const hadText = await shows(old.port, usual);
+        await stop(old.run);
+        const moved = await once(recipe.migrate, own2, 12e4);
+        const now = moved.ok ? await start(own2) : null;
+        if (!moved.ok) set2("upgrade", "fail", `The migrations fail on a database of the previous version that holds data: ${moved.why}. ${last(moved.output)}`);
+        else if (!now.ready) set2("upgrade", "fail", `It does not start on a database of the previous version. ${last(now.run.output())}`);
+        else if (hadText && !await shows(now.port, usual)) set2("upgrade", "fail", `Data of the previous version is gone, or can no longer be read the same way: ${recipe.keeps.request}.`);
+        else set2("upgrade", "pass", hadText ? "Data that the previous version wrote can still be read with the same request." : "It migrated and started. Whether old data is still right was not looked at.");
+        if (now) await stop(now.run);
+        const shared2 = await prepared();
+        const back = shared2.done.ok ? await start(shared2.dir, void 0, previous) : null;
+        if (!back) set2("rollback", "unknown", "The migrations do not run.");
+        else {
+          const again = back.ready ? await walk2(back.port, shared2.dir) : null;
+          const worse = again === null || again.calls.length < usual.calls.length;
+          set2("rollback", worse ? "fail" : "pass", !worse ? "During a rolling deploy, and after going back, the previous version still works." : again ? `The previous version breaks on the new database: ${again.wrong}` : `The previous version does not start on the new database. ${last(back.run.output())}`);
+          await stop(back.run);
+        }
+      }
+      if (old) await stop(old.run);
+    }
+    if (recipe.required.length === 0) set2("settings", "unknown", "No setting was given as required.");
+    const complete = recipe.required.length > 0 ? (await prepared()).dir : "";
+    for (const name of recipe.required) {
+      const app = await start(complete, name);
+      const exit = app.run.exit();
+      if (exit === null) set2("settings", "fail", app.ready ? `Without ${name} it starts and says it is ready.` : `Without ${name} it neither works nor stops.`);
+      else if (!app.run.output().includes(name)) set2("settings", "fail", `Without ${name} it stops, but its message does not name the setting: ${last(app.run.output(), 150)}`);
+      await stop(app.run);
+    }
+    if (!results.has("settings")) set2("settings", "pass", `Tried without ${recipe.required.join(", ")}.`);
+    const leaked = [...secrets].filter((secret) => seen.some((output2) => output2.includes(secret))).length;
+    set2("secrets", secrets.size === 0 ? "unknown" : leaked ? "fail" : "pass", secrets.size === 0 ? "No secret was in the settings or the answers." : leaked ? `${leaked} of ${secrets.size} secret values are in what the application printed.` : `None of ${secrets.size} secret values was printed.`);
+    return { schema: 1, at: (/* @__PURE__ */ new Date()).toISOString(), platform: process.platform, code, recipe, checks: order(results) };
+  } finally {
+    for (const run of alive) await run.kill();
+    await service.close();
+    for (const link of links) unlinkSync2(link);
+    rmSync4(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}
+var order = (results) => Object.keys(CHECKS).flatMap((check2) => results.get(check2) ?? []);
+function wrongBodies(good) {
+  const value = JSON.parse(good);
+  const bodies = [["broken JSON", "{bad"], ["an empty body", ""], ["null", "null"], ["a list", "[]"], ["an empty object", "{}"]];
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return bodies;
+  for (const [key, field] of Object.entries(value).slice(0, 8)) {
+    const change = (what, to) => bodies.push([`${key} as ${what}`, JSON.stringify({ ...value, [key]: to })]);
+    change("null", null);
+    change(typeof field === "string" ? "a number" : "text", typeof field === "string" ? 7 : "x");
+    change("an object", { a: 1 });
+    if (typeof field === "number") change("a huge number", 1e308);
+    else if (typeof field === "string") change("text of 100,000 characters", "a".repeat(1e5));
+  }
+  return bodies;
+}
+
+// src/gate.ts
+var STATES = ["proven", "settled_by_scan", "unproven", "stale_proof", "open", "unjudged", "needs_human", "dismissed"];
+var MAX_COMPARED = 5 * 1024 * 1024;
+var SUPPRESSION = /#\[(?:ignore|allow\()|@(?:Disabled|Ignore)\b|\[Ignore\b|\bSkip\s*=\s*"|\bmarkTest(?:Skipped|Incomplete)\b|@phpstan-ignore|rubocop:disable|#pragma warning disable|#\s*noqa|#\s*type:\s*ignore|#\s*nosec|pragma:\s*no cover|eslint-disable|@ts-(?:ignore|nocheck|expect-error)|\/\/\s*nolint|NOSONAR|@SuppressWarnings|\b(?:it|test|describe)\.(?:skip|todo|only)\b|\bx(?:it|describe)\(|unittest\.skip|pytest\.(?:mark\.)?(?:skip|xfail)|\bt\.Skip\w*\(|\|\|\s*true\b|continue-on-error:\s*true/;
+var SKIPPED = /\b(?:skip|todo):\s*true\b/;
+var ASSERTION = /\b[aA]ssert\w*\b|\bt\.(?:Error|Fatal)f?\(|\.Should\(|\bmust_\w+|\bexpect\s*\(|\brequire\.\w+\(/g;
+function judge2(finding, live, root) {
+  const { proof, status } = finding;
+  if (status === "dismissed") return ["dismissed", finding.reason ?? ""];
+  if (status === "needs_human") return ["needs_human", finding.recommendation ?? finding.reason ?? ""];
+  if (proof?.result === "proven") {
+    return isFresh(root, proof) ? ["proven", `${proof.test_file}: ${proof.test_name}`] : ["stale_proof", "The code or the test changed after the proof. Run prove_fix again."];
+  }
+  const rule = finding.rule ? ruleById.get(finding.rule) : void 0;
+  if (finding.source === "scan" && !live.has(finding.id)) {
+    if (rule?.scanSettles && finding.files.some((rel) => existsSync4(join9(root, rel)))) return ["settled_by_scan", "The defect was the pattern itself, and it is gone."];
+    if (status !== "fixed_unproven") return ["unproven", "The pattern is gone, but nothing shows that the behaviour is right."];
+  }
+  if (status === "fixed_unproven") return ["unproven", [finding.reason, proof && `Last proof attempt: ${proof.detail}`].filter(Boolean).join(" ")];
+  if (status === "candidate") return ["unjudged", "Read the code, then record it as open, needs_human or dismissed."];
+  return ["open", proof ? `Last proof attempt: ${proof.detail}` : ""];
+}
+var recordPath = (id) => `.productionize/findings/${id}.json`;
+function changedFiles(root, files, tree) {
+  return files.filter((rel) => {
+    const stat = lstatSync6(join9(root, rel), { throwIfNoEntry: false });
+    const blob = tree.get(rel);
+    return stat?.isFile() && (!blob || stat.size <= MAX_COMPARED && !sameAsBlob(readFileSync7(join9(root, rel)), blob));
+  });
+}
+function isCarried(root, tree, id) {
+  const blob = tree.get(recordPath(id));
+  return blob !== void 0 && sameAsBlob(readFileSync7(join9(root, recordPath(id))), blob);
+}
+var BLOCKS = {
+  open: "still open",
+  needs_human: "waits for a person",
+  dismissed: "was dismissed; a person should confirm that"
+};
+function checkGate(root, git, ledger) {
+  const all2 = ledger.all();
+  const baseTree = git && ledger.base ? git.tree(ledger.base) : void 0;
+  const renames = baseTree ? git.renames(ledger.base) : /* @__PURE__ */ new Map();
+  const files = listFiles(root, git);
+  const changed = baseTree && new Set(changedFiles(root, files, baseTree));
+  const current = scan(root, git, "", changed);
+  const live = new Set(current.matches.keys());
+  const unseen = new Set(current.unread);
+  for (const finding of all2) if (finding.files.some((rel) => unseen.has(rel))) live.add(finding.id);
+  const before = /* @__PURE__ */ new Map();
+  const wasThere = (rel, id) => {
+    if (changed && !changed.has(rel)) return true;
+    const blob = baseTree?.get(rel) ?? baseTree?.get(renames.get(rel) ?? "");
+    if (!blob) return false;
+    if (!before.has(rel)) before.set(rel, candidateIds(rel, git.blob(blob).toString("utf8")));
+    return before.get(rel).has(id);
+  };
+  const isOld = (finding) => isCarried(root, baseTree, finding.id) || finding.status === "candidate" && wasThere(finding.files[0], finding.id);
+  const recorded = baseTree ? all2.filter((finding) => !isOld(finding)) : all2;
+  let existing = all2.length - recorded.length;
+  const findings = recorded.map((finding) => {
+    const [state, note] = judge2(finding, live, root);
+    const { id, title, severity: severity2, files: files2, line, trigger, outcome } = finding;
+    return { id, title, severity: severity2, state, files: files2, ...line && { line }, note, trigger, outcome, advice: finding.rule && ruleById.get(finding.rule)?.fix };
+  });
+  const allIds = new Set(all2.map((finding) => finding.id));
+  const known = new Set([...recorded, ...all2.filter((finding) => finding.status === "dismissed")].map((finding) => finding.id));
+  for (const { id, title, severity: severity2, file: file2, line } of current.candidates) {
+    if (known.has(id)) continue;
+    if (wasThere(file2, id)) existing += allIds.has(id) ? 0 : 1;
+    else {
+      const { risk, fix } = current.matches.get(id).rule;
+      findings.push({ id, title, severity: severity2, state: "unjudged", files: [file2], line, note: baseTree ? `New in this change, line ${line}.` : `New since the last scan_repo, line ${line}.`, trigger: "Found by a pattern. Not judged yet.", outcome: risk, advice: fix });
+    }
+  }
+  const serious = (f) => f.severity === "critical" || f.severity === "high";
+  for (const f of findings) {
+    if (f.state === "unjudged") f.blocks = `is not judged yet (${f.files[0]})`;
+    else if (f.state === "stale_proof") f.blocks = "changed after it was proven";
+    else if (f.state === "unproven" && baseTree && serious(f)) f.blocks = `is ${f.severity} and its fix has no proof`;
+    else if (BLOCKS[f.state] && serious(f)) f.blocks = f.state === "needs_human" ? `is ${f.severity} and waits for a person` : `is ${f.severity} and ${BLOCKS[f.state]}`;
+  }
+  const unexplained = [];
+  const weakened = [];
+  const deleted = [];
+  const gaps = [];
+  if (!git) gaps.push("This is not a git repository, so changes and tests could not be compared with the start.");
+  else if (!ledger.hasStart()) gaps.push("No starting point was recorded, so changes could not be checked. Run scan_repo before changing code.");
+  else {
+    const start = ledger.start(git, files);
+    const tree = git.tree(start.base);
+    if (baseTree) {
+      for (const path2 of baseTree.keys()) {
+        const id = /^\.productionize\/findings\/([^/]+)\.json$/.exec(path2)?.[1];
+        if (id && !allIds.has(id)) deleted.push(`${id}: finding deleted`);
+      }
+    }
+    const explained = new Set(recorded.filter((f) => f.status !== "candidate").flatMap((f) => [...f.files, f.proof?.test_file ?? ""]));
+    const moved = new Set(renames.values());
+    for (const rel of /* @__PURE__ */ new Set([...files, ...tree.keys()])) {
+      if (rel.startsWith(".productionize/") || rel === "PRODUCTION_CHANGES.md") continue;
+      const stat = lstatSync6(join9(root, rel), { throwIfNoEntry: false });
+      if (stat && (!stat.isFile() || stat.size > MAX_COMPARED || changed && !changed.has(rel))) continue;
+      const now = stat ? readFileSync7(join9(root, rel)) : null;
+      const from = renames.get(rel);
+      const original = ledger.original(git, start, tree, from && !tree.has(rel) ? from : rel);
+      if ((now && hashOf(now)) === (original && hashOf(original))) continue;
+      if (!explained.has(rel) && !isTest(rel)) unexplained.push(rel);
+      if (!now) {
+        if (isTest(rel) && !moved.has(rel)) weakened.push(`${rel}: test file deleted`);
+        continue;
+      }
+      if (languageOf(rel) === "other" || !isSource(rel)) continue;
+      const before2 = original?.toString("utf8") ?? "";
+      const after = now.toString("utf8");
+      const old = new Set(before2.split(/\r?\n/).map((line) => line.trim()));
+      after.split(/\r?\n/).forEach((line, index) => {
+        if ((SUPPRESSION.test(line) || isTest(rel) && SKIPPED.test(line)) && !old.has(line.trim())) weakened.push(`${rel}:${index + 1}: new skip or suppression`);
+      });
+      const count = (text2) => mask(text2, languageOf(rel)).bare.match(ASSERTION)?.length ?? 0;
+      const lost = isTest(rel) ? count(before2) - count(after) : 0;
+      if (lost > 0) weakened.push(`${rel}: ${lost} fewer assertions`);
+    }
+  }
+  const counts = {};
+  for (const { state } of findings) counts[state] = (counts[state] ?? 0) + 1;
+  const guarded = new Set(all2.flatMap((f) => f.proof ? [f.proof.test_file] : []));
+  for (const [to, from] of renames) if (guarded.has(from)) guarded.add(to);
+  const isGuarded = (item) => !baseTree || guarded.has(item.slice(0, item.search(/:(?:\d+)?(?::|\s)/)));
+  const remarks = weakened.filter((item) => !isGuarded(item));
+  const order2 = ["unjudged", "stale_proof", "unproven", "open", "needs_human", "dismissed"];
+  const blockers = [
+    ...order2.flatMap((state) => findings.filter((f) => f.state === state && f.blocks).map((f) => `${f.id} ${f.blocks}`)),
+    ...weakened.filter(isGuarded),
+    ...deleted
+  ];
+  if (changed) {
+    const unread = [...unseen].filter((rel) => changed.has(rel)).sort();
+    if (unread.length > 0) gaps.push(`${unread.length} changed file(s) could not be scanned, because they are too large or look generated. Read them yourself: ${unread.slice(0, 10).join(", ")}.`);
+  } else if (current.incomplete) gaps.push(`The scan did not cover everything: ${current.incomplete}.`);
+  const rehearsal = baseTree || !git ? null : ledger.record("rehearsal", rehearsalSchema);
+  if (!baseTree && git) {
+    const fresh = rehearsal !== null && rehearsal.code === codeHash(root, git);
+    if (rehearsal && fresh) {
+      const named2 = (result) => rehearsal.checks.filter((c) => c.result === result);
+      for (const c of named2("fail")) blockers.push(`rehearsal: ${CHECKS[c.check].toLowerCase()}: no. ${c.detail}`);
+      if (named2("accepted").length > 0) gaps.push(`A person has to confirm what the rehearsal found: ${named2("accepted").map((c) => c.detail).join(" ")}`);
+      if (named2("unknown").length > 0) gaps.push(`The rehearsal could not decide: ${named2("unknown").map((c) => `${c.check} (${c.detail.replace(/\.$/, "")})`).join("; ")}.`);
+    } else if (rehearsal) gaps.push("The code changed after the last rehearsal. Run rehearse_deploy again.");
+    else if (current.suggested_tier >= 2) gaps.push("The application was never started and tried. Run rehearse_deploy.");
+    const audit = ledger.record("audit", auditSchema);
+    if (audit || current.suggested_tier >= 2) {
+      const units = unitsOf(root, git);
+      const open2 = openQuestions(audit ?? {}, units);
+      if (open2.length > 0) gaps.push(`${open2.length} of ${units.length} parts of the code have open questions. Call audit for the next ones.`);
+    }
+  }
+  const unproven = findings.filter((f) => f.state === "unproven" && !f.blocks).length;
+  if (unproven) gaps.push(`${unproven} fix(es) have no proof.`);
+  if (counts.open && !blockers.some((b) => b.endsWith("still open"))) gaps.push(`${counts.open} finding(s) of medium or low severity are open.`);
+  if (remarks.length > 0) gaps.push(`${remarks.length} test or check got weaker: ${remarks.slice(0, 5).join("; ")}.`);
+  if (unexplained.length > 0 && !baseTree) gaps.push(`${unexplained.length} changed file(s) belong to no finding.`);
+  if (findings.length === 0 && !baseTree) gaps.push("Nothing is recorded. An empty ledger is not evidence of a healthy project.");
+  return {
+    gate: blockers.length > 0 ? "blocked" : gaps.length > 0 ? "incomplete" : "passed",
+    rehearsal,
+    counts,
+    blockers,
+    gaps,
+    findings,
+    existing,
+    unexplained_changes: unexplained.sort(),
+    weakened_checks: weakened,
+    untested_lines: untestedLines(root, all2)
+  };
+}
+function evidenceTable(gate, limit = Infinity) {
+  const cell = (text2) => text2.replace(/\s+/g, " ").replaceAll("|", "\\|");
+  const shown = [...gate.findings.filter((f) => f.state !== "unjudged"), ...gate.findings.filter((f) => f.state === "unjudged")];
+  const rows = shown.slice(0, limit).map((f) => `| ${f.id} | ${f.severity} | ${cell(f.files.join(", "))} | ${f.state.replaceAll("_", " ")} | ${cell(f.note)} |`);
+  const more = shown.length > limit ? ["", `${shown.length - limit} more findings are not shown.`] : [];
+  const older = gate.existing > 0 ? ["", `${gate.existing} finding(s) and candidate(s) were there before this change and are not judged here.`] : [];
+  const tried = gate.rehearsal ? ["", `Started and tried on ${gate.rehearsal.platform}, ${gate.rehearsal.at.slice(0, 10)}:`, "", "| Check | Result | What was seen |", "|---|---|---|", ...gate.rehearsal.checks.map((c) => `| ${CHECKS[c.check]} | ${c.result} | ${cell(c.detail)} |`)] : [];
+  const untested = gate.untested_lines.length > 0 ? ["", `Changed lines that no proof needs: ${cell(gate.untested_lines.slice(0, 20).join(", "))}${gate.untested_lines.length > 20 ? ` and ${gate.untested_lines.length - 20} more` : ""}.`] : [];
+  return [`Evidence gate: ${gate.gate}.`, "", "| Finding | Severity | Files | State | Evidence |", "|---|---|---|---|---|", ...rows, ...more, ...older, ...tried, ...untested].join("\n");
+}
+
+// src/github.ts
+var escape2 = (text2) => text2.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+var property = (text2) => escape2(text2).replaceAll(":", "%3A").replaceAll(",", "%2C");
+function annotations(gate, prefix = "") {
+  const remark = (f) => "::" + (f.blocks ? "error" : "warning") + " file=" + property(prefix + f.files[0]) + ",line=" + (f.line ?? 1) + ",title=" + property(f.title) + "::" + escape2([f.outcome, f.advice, f.blocks ? "This finding " + f.blocks + "." : f.note].filter(Boolean).join(" ").replace(/\s+/g, " "));
+  const shown = gate.findings.filter((f) => f.blocks || f.state === "open" || f.state === "unproven");
+  const told = new Set(shown.map((f) => f.id + " " + f.blocks));
+  return [
+    ...shown.map(remark),
+    ...gate.blockers.filter((b) => !told.has(b)).map((b) => "::error title=Productionize::" + escape2(b)),
+    ...gate.gaps.map((g) => "::warning title=Productionize::" + escape2(g))
+  ];
+}
+function summary(gate) {
+  const line = (text2) => text2.replace(/\s+/g, " ").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const explained = gate.findings.filter((f) => f.state !== "dismissed" && f.state !== "settled_by_scan").slice(0, 20).flatMap((f) => [
+    "",
+    "### " + line(f.title),
+    "",
+    "- **Where:** " + line(f.files.join(", ")) + (f.line ? ", line " + f.line : "") + " (" + f.severity + ", " + f.state.replaceAll("_", " ") + ")",
+    "- **What sets it off:** " + line(f.trigger),
+    "- **What goes wrong:** " + line(f.outcome),
+    ...f.advice ? ["- **What to do:** " + line(f.advice)] : [],
+    ...f.state === "proven" ? ["- **Proof:** " + line(f.note) + ". The test fails without the fix and passes with it."] : []
+  ]);
+  const list = (title, items) => items.length > 0 ? ["", title, "", ...items.slice(0, 30).map((item) => "- " + line(item))] : [];
+  return [
+    "## Productionize: " + gate.gate,
+    ...list("Blocks:", gate.blockers),
+    ...gate.counts.unjudged ? ["", "To clear a line that is not judged yet: fix it, or let your agent record a decision with the productionize server and commit `.productionize/`. A person can merge anyway, and has to when a serious finding is dismissed or has no proof."] : [],
+    ...list("Worth knowing:", gate.gaps),
+    "",
+    evidenceTable(gate),
+    ...explained,
+    ""
+  ].join("\n");
+}
+
 // src/sarif.ts
-import { createHash as createHash4 } from "node:crypto";
-import { posix as posix4 } from "node:path";
+import { createHash as createHash5 } from "node:crypto";
+import { posix as posix5 } from "node:path";
 import { fileURLToPath } from "node:url";
 var MAX_RESULTS = 500;
 var LEVELS = { error: "high", warning: "medium", note: "low", none: "low" };
@@ -38883,22 +39714,22 @@ function readSarif(root, text2) {
   let outside = 0;
   let leftOut = 0;
   for (const run of runs) {
-    const tool = plain(run?.tool?.driver?.name, "scanner");
+    const tool = plain2(run?.tool?.driver?.name, "scanner");
     const rules = Array.isArray(run?.tool?.driver?.rules) ? run.tool.driver.rules : [];
     for (const result of Array.isArray(run?.results) ? run.results : []) {
       if (typeof result !== "object" || result === null) continue;
       if ((result.kind ?? "fail") !== "fail" || result.suppressions?.length > 0 || result.baselineState === "absent") continue;
       const rule = rules[result.ruleIndex ?? result.rule?.index] ?? rules.find((r) => r?.id === result.ruleId);
-      const id0 = plain(result.ruleId ?? result.rule?.id ?? rule?.id, "unnamed-rule");
+      const id0 = plain2(result.ruleId ?? result.rule?.id ?? rule?.id, "unnamed-rule");
       const name = id0.startsWith(tool + "/") ? id0.slice(tool.length + 1) : id0;
       const help = typeof rule?.helpUri === "string" && /^https:\/\/[\w./#-]{1,200}$/.test(rule.helpUri) ? rule.helpUri : "the documentation of this rule";
-      const place = result.locations?.[0]?.physicalLocation;
-      const file2 = inProject(root, place?.artifactLocation?.uri);
+      const place2 = result.locations?.[0]?.physicalLocation;
+      const file2 = inProject(root, place2?.artifactLocation?.uri);
       if (!file2) {
         outside++;
         continue;
       }
-      const line = Number.isInteger(place.region?.startLine) && place.region.startLine > 0 ? place.region.startLine : 1;
+      const line = Number.isInteger(place2.region?.startLine) && place2.region.startLine > 0 ? place2.region.startLine : 1;
       if (!linesOf.has(file2)) {
         const source = readSource(root, file2);
         linesOf.set(file2, "text" in source ? source.text.split("\n") : null);
@@ -38913,7 +39744,7 @@ function readSarif(root, text2) {
         continue;
       }
       const slug = (tool + "-" + name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-/, "").slice(0, 70).replace(/-$/, "");
-      const id = slug + "-" + createHash4("sha256").update(key + "|" + occurrence).digest("hex").slice(0, 8);
+      const id = slug + "-" + createHash5("sha256").update(key + "|" + occurrence).digest("hex").slice(0, 8);
       found.set(id, {
         schema: 1,
         id,
@@ -38931,7 +39762,7 @@ function readSarif(root, text2) {
   }
   return { findings: [...found.values()], outside, left_out: leftOut };
 }
-var plain = (value, otherwise) => typeof value === "string" && value.replace(/[^\w.:/@-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || otherwise;
+var plain2 = (value, otherwise) => typeof value === "string" && value.replace(/[^\w.:/@-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || otherwise;
 function severityOf(result, rule) {
   const score = Number(rule?.properties?.["security-severity"]);
   if (score > 0) return score >= 9 ? "critical" : score >= 7 ? "high" : score >= 4 ? "medium" : "low";
@@ -38941,7 +39772,7 @@ function severityOf(result, rule) {
 function inProject(root, uri) {
   if (typeof uri !== "string") return null;
   try {
-    return fileInside(root, uri.startsWith("file:") ? fileURLToPath(uri) : posix4.normalize(decodeURIComponent(uri))).rel;
+    return fileInside(root, uri.startsWith("file:") ? fileURLToPath(uri) : posix5.normalize(decodeURIComponent(uri))).rel;
   } catch {
     return null;
   }
@@ -38973,15 +39804,15 @@ function writeSarif(gate, version2, prefix = "") {
 }
 
 // src/server.ts
-import { createHash as createHash5, randomUUID } from "node:crypto";
-import { existsSync as existsSync4 } from "node:fs";
-import { join as join8, posix as posix5 } from "node:path";
+import { createHash as createHash6, randomUUID } from "node:crypto";
+import { existsSync as existsSync5 } from "node:fs";
+import { join as join10, posix as posix6 } from "node:path";
 
 // node_modules/@modelcontextprotocol/server/dist/index.mjs
 var DEFAULT_MAX_REQUEST_BODY_SIZE = 4 * 1024 * 1024;
 
 // ../skills/productionize/SKILL.md
-var SKILL_default = '---\nname: productionize\ndescription: Makes existing code safe to run for real users, from a small CLI to a service at very large scale. Finds defects that cause outages, data loss, breaches or silent errors, fixes the ones that are safe to fix, proves each fix by running it, and reports what still needs a human. Use when asked to productionize, harden or launch-check a codebase, or for a production readiness review. Not for new features or restyling.\nlicense: MIT\nmetadata:\n  version: "3.3.0"\n---\n\n# productionize\n\nThe target is the files, folder or project named in the request. If none is named, it is the whole repository.\n\nProduction means that strangers depend on this code while nobody is watching it. It is ready when a\nnamed owner can notice failure, limit it, recover from it and change the code safely, with proof in\nproportion to the harm it could do. Make the target meet that bar. You are done when every finding is either fixed and\nshown to work, or listed for a human with the reason. A file with no findings is a finished\nfile: leave it untouched. If the user asked only for an audit or review, do steps 1, 2 and 5 and\nedit nothing.\n\n**If the productionize MCP tools are available, use them for what they do better than you.** `scan_repo`\nbefore you change anything: it saves the starting point. `record_finding` for the list of findings.\n`prove_fix` once per test file with all its claims, after your last edit. It also names changed lines that no test needs. `check_gate` before you report, and put its\nevidence table in the report. If the project has other scanners, import their SARIF results with the\nserver\'s command line: `node <plugin folder>/mcp/dist/productionize.mjs import <file>`. If the user wants nothing changed, call `scan_repo` with `record` off. The scan is a list of places to read, not the audit: most serious\ndefects are not patterns. If a tool is missing or refuses, do the step yourself and say so.\n\n## 1. Scope\n\nRead the docs, manifests, CI, deploy config, schema and tests. Then settle four things.\n\n**What is in.** Skip scratch, example, vendored and generated code, and anything marked as a\nprototype. If the whole target is out of scope, say so and stop.\n\n**The tier.** Pick it from evidence in the repo and name the evidence. If unsure, take the lower\ntier and list what the next one would need.\n\n| Tier | What it is | What it owes |\n|---|---|---|\n| T0 | Script, prototype | No secrets in code, clear errors, a line on how to run it |\n| T1 | Library, CLI | T0, plus checked input, correct exit codes or error types, tests, a lockfile if it has dependencies |\n| T2 | Networked service, scheduled job | T1, plus everything in steps 2 and 3 |\n| T3 | Money, login, personal data, or something others depend on | T2, plus proof by test for retries, duplicates and access rules |\n\nA T3 path inside a smaller project is judged as T3 on its own. Do not add T2 machinery (health\nchecks, metrics, containers, config modules) to T0 or T1 code.\n\n**The real scale.** Take it from docs, schema or config. Never invent traffic or row counts. If\nit is unknown, say so, and flag only code whose cost grows without a limit.\n\n**The contracts.** List what others rely on: public signatures, response fields, exit codes,\nstdout format, names of environment variables, table columns, log and metric names. These stay as they are.\n\nRun the existing tests, linter and type checker now, so that you can tell your failures from old ones.\n\n## 2. Audit\n\nWrite the list of findings before you edit anything. Each one has an ID, the file and line, the input\nor event that triggers it, the bad outcome, and the fix. **If you cannot name the trigger and the\noutcome, it is not a finding.** Missing docblocks, short names, inline literals and `print` in a\nCLI are not findings by themselves.\n\nFirst split the code:\n\n- **Statement**: one caller, one implementation, no boundary, no shared state, no untrusted\n  input. Fix real defects inline and add no structure.\n- **Seam**: crosses a process, network, team or trust boundary, touches shared state, or has a\n  side effect that cannot be undone.\n\nAsk these nine questions of every seam. They are where defects hide after the obvious ones are gone.\n\n1. **Input.** What arrives that the code did not expect: missing, wrong type, negative, huge, or\n   a value outside the allowed set? A valid signature or login does not make the values valid.\n2. **Failure.** What does the caller see when a dependency errors, hangs or returns nonsense?\n   Does anything report success after a failure?\n3. **Unknown outcome.** If a charge, send or create times out, it may have happened. What record\n   is left to settle it later?\n4. **Twice.** What happens when the same request, job or webhook runs again, or arrives late?\n5. **At once.** Two callers read, both decide, both write. What stops them? Remember that a\n   lock in one process does not cover other instances.\n6. **Growth.** Which query, list, queue, cache, loop or retry has no limit? Check every endpoint\n   that returns a list, not only the main one.\n7. **Access and exposure.** May this caller touch this particular object? What leaks through\n   logs, error replies or source?\n8. **Rollout.** Old and new versions run side by side during a deploy, and you may roll back.\n   Does each migration, config key and message format survive that?\n9. **One-way doors.** Which choice here is cheap to change today and very expensive once data and\n   clients depend on it: IDs, tenant key, API shape, time, money, deletion?\n\nRank findings by how many people one failure hurts and how hard it is to undo, not by how easy\nthey are to fix.\n\nThen read only the reference that matches what you found:\n\n| The code has | Read |\n|---|---|\n| Remote calls, retries, queues, shared state, bulk writes, caches | `references/reliability.md` |\n| Untrusted input, login, secrets, files, dependencies, CI workflows | `references/security.md` |\n| Something that gets deployed: migrations, probes, telemetry, containers | `references/operations.md` |\n| Stated growth or large numbers, or tables shared by many customers | `references/scale.md` |\n| Several customers\' or people\'s personal data, company buyers, several teams | `references/enterprise.md` |\n| An LLM SDK, a model that picks tools in a loop, or an MCP server | `references/llm-agents.md` |\n| Code in any language that you are about to edit | the first section of `references/languages.md`, and the one for that language |\n\n## 3. Fix\n\nWork through data loss and security, then wrong results, then operability.\n\n- Every changed line serves a finding. Make the smallest change that fixes it, and look for an\n  existing helper in the repo before you write one.\n- Use the logger, validator and error types the project has. If it has none, use the standard\n  library or framework. Add a dependency only when a finding needs it, and check first that the\n  package is real and maintained.\n- Add an interface, wrapper or config module only when two real callers need it today.\n- The contract is what the docs promise. Behaviour that the docs forbid, or that exists only because\n  of the defect, is not a contract: fix it, and mention it under "Before you deploy".\n- If the full fix would break a contract, needs several releases or a major upgrade, do the part that\n  is safe today and list only the rest. Add the new column and write both, start storing the safe\n  form for new records, add the new field beside the old one. A finding goes to a human because it\n  needs a decision, not because it is work.\n- Comment only what the next editor would otherwise break. Never invent history, ticket numbers\n  or load figures. Leave existing warning comments in place.\n- Stay in the working tree. Do not deploy, migrate or delete real data, rotate secrets, use any\n  key or login you find, or rewrite the commit history. Do not stash, reset or discard the user\'s\n  uncommitted work.\n- Take a committed secret out of the code and tell the human to rotate it. Name the file and the\n  setting. Never repeat the value in a report, test, comment or log.\n\nRerun the tests after each group of related fixes.\n\n## 4. Prove\n\n- For each fixed defect, write the test first and watch it fail, then fix it. The test sends the\n  triggering input or event and asserts on the behaviour, including the error path. To try a test\n  against the old code, copy the old version to a temporary folder. At T0 and T1, one test per\n  real defect is enough.\n- Take a larger fix apart: put one part back at a time and run its tests. A part that no test misses is\n  untested. Test it if it matters, and remove it if it serves no finding.\n- Rehearse the deploy you describe. Take the old schema with data in it, run your migration twice,\n  start the new code, and check that the old code still works with the new schema.\n- Run the full tests, linter and type checker again and compare with the first run.\n- Read your own diff once, looking for bugs. Undo any change that serves no finding. Note\n  anything a deploy now needs: a new variable, a new table, an order of steps.\n- If you skipped, loosened or deleted a test, or silenced a linter, say so in the report.\n- If something could not be run, write "not run" and why. Never write that it would pass.\n\n## 5. Report\n\nWith three findings or fewer, put the report in your reply. Otherwise write\n`PRODUCTION_CHANGES.md`, one line per item, and keep the reply to the verdict and the human items.\n\nGive it these parts, in this order, and leave out the empty ones:\n\n- **Production readiness**, with the name of the target. Below it, one line: the tier and the evidence for it, and the\n  verdict. The verdict is ready, ready after the human items, or not ready.\n- **Before you deploy.** New settings, migrations and their order, secrets to rotate, how to roll back.\n- **Fixed.** A table: ID, where, what could happen, the fix, and the proof (the test or command).\n- **Needs a human.** The decision, why it was not made here, and a recommendation.\n- **Not checked.** What was out of scope, could not be run, or cannot be seen from the code.\n- **Checks run.** Each command, its exit code, and the result before and after.\n';
+var SKILL_default = '---\nname: productionize\ndescription: Makes existing code safe to run for real users, from a small CLI to a service at very large scale. Finds defects that cause outages, data loss, breaches or silent errors, fixes the ones that are safe to fix, proves each fix by running it, and reports what still needs a human. Use when asked to productionize, harden or launch-check a codebase, or for a production readiness review. Not for new features or restyling.\nlicense: MIT\nmetadata:\n  version: "4.0.0"\n---\n\n# productionize\n\nThe target is the files, folder or project named in the request. If none is named, it is the whole repository.\n\nProduction means that strangers depend on this code while nobody is watching it. It is ready when a\nnamed owner can notice failure, limit it, recover from it and change the code safely, with proof in\nproportion to the harm it could do. Make the target meet that bar. You are done when every finding is either fixed and\nshown to work, or listed for a human with the reason. A file with no findings is a finished\nfile: leave it untouched. If the user asked only for an audit or review, do steps 1, 2 and 5 and\nedit nothing.\n\n**If the productionize MCP tools are available, let them do what they do better than you.** `scan_repo` before you\nchange anything: it saves the starting point. `audit` gives you the code part by part with questions, until nothing is\nleft out; look for defects that no question names too. For anything that runs as a server, `rehearse_deploy` before you fix: it starts the application and shows\nwhat breaks. `record_finding` for the list of findings. `prove_fix` once per test file with all its claims, after your last edit; it also names changed lines that no test needs.\nThen `rehearse_deploy` again, and `check_gate` before you report, with its evidence table in the report. If the project has other scanners, import their SARIF results with the\nserver\'s command line: `node <plugin folder>/mcp/dist/productionize.mjs import <file>`. If the user wants nothing changed, call `scan_repo` with `record` off.\nIf a tool is missing or refuses, do the step yourself and say so.\n\n## 1. Scope\n\nRead the docs, manifests, CI, deploy config, schema and tests. Then settle four things.\n\n**What is in.** Skip scratch, example, vendored and generated code, and anything marked as a\nprototype. If the whole target is out of scope, say so and stop.\n\n**The tier.** Pick it from evidence in the repo and name the evidence. If unsure, take the lower\ntier and list what the next one would need.\n\n| Tier | What it is | What it owes |\n|---|---|---|\n| T0 | Script, prototype | No secrets in code, clear errors, a line on how to run it |\n| T1 | Library, CLI | T0, plus checked input, correct exit codes or error types, tests, a lockfile if it has dependencies |\n| T2 | Networked service, scheduled job | T1, plus everything in steps 2 and 3 |\n| T3 | Money, login, personal data, or something others depend on | T2, plus proof by test for retries, duplicates and access rules |\n\nA T3 path inside a smaller project is judged as T3 on its own. Do not add T2 machinery (health\nchecks, metrics, containers, config modules) to T0 or T1 code.\n\n**The real scale.** Take it from docs, schema or config. Never invent traffic or row counts. If\nit is unknown, say so, and flag only code whose cost grows without a limit.\n\n**The contracts.** List what others rely on: public signatures, response fields, exit codes,\nstdout format, names of environment variables, table columns, log and metric names. These stay as they are.\n\nRun the existing tests, linter and type checker now, so that you can tell your failures from old ones.\n\n## 2. Audit\n\nWrite the list of findings before you edit anything. Each one has an ID, the file and line, the input\nor event that triggers it, the bad outcome, and the fix. **If you cannot name the trigger and the\noutcome, it is not a finding.** Missing docblocks, short names, inline literals and `print` in a\nCLI are not findings by themselves.\n\nFirst split the code:\n\n- **Statement**: one caller, one implementation, no boundary, no shared state, no untrusted\n  input. Fix real defects inline and add no structure.\n- **Seam**: crosses a process, network, team or trust boundary, touches shared state, or has a\n  side effect that cannot be undone.\n\nAsk these nine questions of every seam. They are where defects hide after the obvious ones are gone.\n\n1. **Input.** What arrives that the code did not expect: missing, wrong type, negative, huge, or\n   a value outside the allowed set? A valid signature or login does not make the values valid.\n2. **Failure.** What does the caller see when a dependency errors, hangs or returns nonsense?\n   Does anything report success after a failure?\n3. **Unknown outcome.** If a charge, send or create times out, it may have happened. What record\n   is left to settle it later?\n4. **Twice.** What happens when the same request, job or webhook runs again, or arrives late?\n5. **At once.** Two callers read, both decide, both write. What stops them? Remember that a\n   lock in one process does not cover other instances.\n6. **Growth.** Which query, list, queue, cache, loop or retry has no limit? Check every endpoint\n   that returns a list, not only the main one.\n7. **Access and exposure.** May this caller touch this particular object? What leaks through\n   logs, error replies or source?\n8. **Rollout.** Old and new versions run side by side during a deploy, and you may roll back.\n   Does each migration, config key and message format survive that?\n9. **One-way doors.** Which choice here is cheap to change today and very expensive once data and\n   clients depend on it: IDs, tenant key, API shape, time, money, deletion?\n\nRank findings by how many people one failure hurts and how hard it is to undo, not by how easy\nthey are to fix.\n\nThen read only the reference that matches what you found:\n\n| The code has | Read |\n|---|---|\n| Remote calls, retries, queues, shared state, bulk writes, caches | `references/reliability.md` |\n| Untrusted input, login, secrets, files, dependencies, CI workflows | `references/security.md` |\n| Something that gets deployed: migrations, probes, telemetry, containers | `references/operations.md` |\n| Stated growth or large numbers, or tables shared by many customers | `references/scale.md` |\n| Several customers\' or people\'s personal data, company buyers, several teams | `references/enterprise.md` |\n| An LLM SDK, a model that picks tools in a loop, or an MCP server | `references/llm-agents.md` |\n| Code in any language that you are about to edit | the first section of `references/languages.md`, and the one for that language |\n\n## 3. Fix\n\nWork through data loss and security, then wrong results, then operability.\n\n- Every changed line serves a finding. Make the smallest change that fixes it, and look for an\n  existing helper in the repo before you write one.\n- Use the logger, validator and error types the project has. If it has none, use the standard\n  library or framework. Add a dependency only when a finding needs it, and check first that the\n  package is real and maintained.\n- Add an interface, wrapper or config module only when two real callers need it today.\n- The contract is what the docs promise. Behaviour that the docs forbid, or that exists only because\n  of the defect, is not a contract: fix it, and mention it under "Before you deploy".\n- If the full fix would break a contract, needs several releases or a major upgrade, do the part that\n  is safe today and list only the rest. Add the new column and write both, start storing the safe\n  form for new records, add the new field beside the old one. A finding goes to a human because it\n  needs a decision, not because it is work.\n- Comment only what the next editor would otherwise break. Never invent history, ticket numbers\n  or load figures. Leave existing warning comments in place.\n- Stay in the working tree. Do not deploy, migrate or delete real data, rotate secrets, use any\n  key or login you find, or rewrite the commit history. Do not stash, reset or discard the user\'s\n  uncommitted work.\n- Take a committed secret out of the code and tell the human to rotate it. Name the file and the\n  setting. Never repeat the value in a report, test, comment or log.\n\nRerun the tests after each group of related fixes.\n\n## 4. Prove\n\n- For each fixed defect, write the test first and watch it fail, then fix it. The test sends the\n  triggering input or event and asserts on the behaviour, including the error path. To try a test\n  against the old code, copy the old version to a temporary folder. At T0 and T1, one test per\n  real defect is enough.\n- Take a larger fix apart: put one part back at a time and run its tests. A part that no test misses is\n  untested. Test it if it matters, and remove it if it serves no finding.\n- Rehearse the deploy you describe. Take the old schema with data in it, run your migration twice,\n  start the new code, and check that the old code still works with the new schema.\n- Run the full tests, linter and type checker again and compare with the first run.\n- Read your own diff once, looking for bugs. Undo any change that serves no finding. Note\n  anything a deploy now needs: a new variable, a new table, an order of steps.\n- If you skipped, loosened or deleted a test, or silenced a linter, say so in the report.\n- If something could not be run, write "not run" and why. Never write that it would pass.\n\n## 5. Report\n\nWith three findings or fewer, put the report in your reply. Otherwise write\n`PRODUCTION_CHANGES.md`, one line per item, and keep the reply to the verdict and the human items.\n\nGive it these parts, in this order, and leave out the empty ones:\n\n- **Production readiness**, with the name of the target. Below it, one line: the tier and the evidence for it, and the\n  verdict. The verdict is ready, ready after the human items, or not ready.\n- **Before you deploy.** New settings, migrations and their order, secrets to rotate, how to roll back.\n- **Fixed.** A table: ID, where, what could happen, the fix, and the proof (the test or command).\n- **Needs a human.** The decision, why it was not made here, and a recommendation.\n- **Not checked.** What was out of scope, could not be run, or cannot be seen from the code.\n- **Checks run.** Each command, its exit code, and the result before and after.\n';
 
 // ../skills/productionize/references/enterprise.md
 var enterprise_default = "# Enterprise\n\nRead this when the software is sold to companies, holds several customers' data, stores personal\ndata, or has more than one team behind it.\n\nA repository can show design. It cannot show that a restore works, that an alert reaches someone or\nthat access is reviewed. For each item say which it is: **verified** (you ran or read the proof),\n**drafted** (you wrote it, people must adopt it) or **needs a human**. Never fold them into one score.\n\n## Check and fix in code\n\n- **Tenant isolation.** Every query is limited to the caller's organisation, in one shared place and\n  not in each handler. A test signs in as one customer and asks for another's data, for reads,\n  writes, exports, files, caches and background jobs.\n- **Access.** Roles are checked on the server. Admin actions need an admin role, not a hidden button.\n  Removing a user ends their sessions and keys.\n- **Audit log.** Who did what to which object, when, and from where. Append-only, exportable,\n  without secrets. Covers admin actions, permission changes, exports and deletions.\n- **Data lifetime.** Each kind of personal data has a retention period that a job enforces, and an\n  erase path that also reaches files, search, caches, analytics and processors.\n- **Recovery.** Backups are configured, encrypted and kept away from the main account. The restore\n  is a script, not a memory.\n- **Supply chain.** Lockfile, dependency and image scanning, and a software bill of materials built\n  in CI. A security policy says how to report a weakness.\n- **Cost.** Limits on autoscaling, model calls and log volume. Resources carry an owner tag.\n- **Retirement.** Deprecated endpoints warn callers, count their use and give a date.\n\n## Draft for people to adopt\n\n- An owner file: team, contact, tier, what it depends on, and what depends on it.\n- A runbook for each alert: what the user sees, how to check, how to stop the damage, who to call.\n- Targets for availability and latency from the user's side, marked as proposals.\n- Recovery objectives (how much data may be lost, how long it may be down) and a restore drill.\n- A rollback plan for this release, with the step after which there is no way back.\n\n## Leave to people\n\nStaffing on-call, agreeing targets, running drills, signing off risk, legal basis for data,\ncontracts, certifications (SOC 2, ISO 27001), and support promises.\n\nFor products sold in the EU, ask the human whether the Cyber Resilience Act applies. Duties to report\nexploited vulnerabilities and severe incidents began on 11 September 2026. Most others, including the\nbill of materials and support period, begin on 11 December 2027. Do not give legal advice.\n";
@@ -39079,9 +39910,9 @@ function estimateLoad(request) {
 
 // src/server.ts
 var PAGE = 40;
-var INSTRUCTIONS = `Finds production defects, proves fixes and checks the evidence. You judge and edit; this server detects, runs and counts.
-Order: scan_repo before any change (it saves the starting point) -> read the code and judge -> record_finding -> fix -> prove_fix after your last edit -> check_gate before you report.
-The scan lists places to read. Most serious defects are not patterns, so audit the code yourself too. get_checklist topic "workflow" has the full method.`;
+var INSTRUCTIONS = `Makes a codebase ready for production: finds defects, starts the application and tries to break it, proves fixes and checks the evidence. You read, judge and edit; this server runs, counts and keeps the list.
+Order: scan_repo before any change (it saves the starting point) -> audit, until it has no more questions -> rehearse_deploy, to see what fails when it runs -> record_finding -> fix -> prove_fix after your last edit -> rehearse_deploy again -> check_gate before you report.
+For a library or a small script, leave out rehearse_deploy. get_checklist topic "workflow" has the full method.`;
 var severity = external_exports.enum(SEVERITIES);
 var text = (value) => [{ type: "text", text: value }];
 var findingInput = external_exports.object({
@@ -39097,20 +39928,20 @@ var findingInput = external_exports.object({
 });
 function newId(title, file2) {
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40).replace(/-$/, "") || "finding";
-  return `${slug}-${createHash5("sha256").update(title + "\0" + file2).digest("hex").slice(0, 6)}`;
+  return `${slug}-${createHash6("sha256").update(title + "\0" + file2).digest("hex").slice(0, 6)}`;
 }
 function toFinding(input2, ledger, root, knownAtStart) {
   if (!input2.id && input2.title && input2.files) {
-    const id = newId(input2.title, posix5.normalize(input2.files[0].replaceAll("\\", "/")));
+    const id = newId(input2.title, posix6.normalize(input2.files[0].replaceAll("\\", "/")));
     const known = ledger.all().find((finding) => finding.id === id);
     if (known && (known.trigger !== input2.trigger || known.outcome !== input2.outcome)) throw new UserError(`There is already a finding with this title and file: ${id}. Pass that id to update it, or give the new finding another title.`);
     if (known) return toFinding({ ...input2, id }, ledger, root, knownAtStart);
   }
   const old = input2.id ? ledger.get(input2.id) : void 0;
   const files = input2.files?.map((file2) => {
-    const rel = posix5.normalize(file2.replaceAll("\\", "/"));
-    if (rel.startsWith("..") || posix5.isAbsolute(rel) || /^[A-Za-z]:/.test(rel) || rel.includes("\0")) throw new UserError(`Outside the project: ${file2}. Use paths relative to the project root.`);
-    if (!existsSync4(join8(root, rel)) && !knownAtStart(rel)) throw new UserError(`No such file in the project: ${file2}.`);
+    const rel = posix6.normalize(file2.replaceAll("\\", "/"));
+    if (rel.startsWith("..") || posix6.isAbsolute(rel) || /^[A-Za-z]:/.test(rel) || rel.includes("\0")) throw new UserError(`Outside the project: ${file2}. Use paths relative to the project root.`);
+    if (!existsSync5(join10(root, rel)) && !knownAtStart(rel)) throw new UserError(`No such file in the project: ${file2}.`);
     return rel;
   });
   const title = input2.title ?? old?.title;
@@ -39141,6 +39972,11 @@ function toFinding(input2, ledger, root, knownAtStart) {
     ...sameFiles && old.proof && { proof: old.proof }
   };
 }
+function savedRecipe(ledger) {
+  const saved = ledger.record("rehearsal", rehearsalSchema);
+  if (!saved) throw new UserError("No recipe is saved yet. Say how to start the application and what normal use is.");
+  return saved.recipe;
+}
 function canAsk(server, ctx) {
   const envelope = ctx.mcpReq.envelope;
   const capabilities = envelope?.[CLIENT_CAPABILITIES_META_KEY] ?? server.server.getClientCapabilities();
@@ -39157,10 +39993,10 @@ function serverFactory(options) {
     return project;
   };
   const approved = /* @__PURE__ */ new Set();
-  let last = Promise.resolve();
+  let last2 = Promise.resolve();
   const inTurn = (work) => {
-    const next = last.then(work, work);
-    last = next.catch(() => {
+    const next = last2.then(work, work);
+    last2 = next.catch(() => {
     });
     return next;
   };
@@ -39179,6 +40015,17 @@ function serverFactory(options) {
       { name: "productionize", title: "Productionize", version: options.version },
       { instructions: INSTRUCTIONS, logger: { warn: (...args) => console.error("[mcp]", ...args) } }
     );
+    const consent = (ctx, what, message, title, otherwise) => {
+      if (options.allowRun || approved.has(what)) return null;
+      const answer2 = inputResponse(ctx.mcpReq.inputResponses, "approve");
+      if (acceptedContent(ctx.mcpReq.inputResponses, "approve", external_exports.object({ allow: external_exports.boolean() }))?.allow !== true) {
+        if (answer2.kind === "elicit") throw new UserError(`The user did not allow this to run. Do not ask again. Instead, ${otherwise}.`);
+        if (!canAsk(server, ctx)) throw new UserError(`This client cannot ask the user for approval. The user can start the server with --allow-run. Until then, ${otherwise}.`);
+        return inputRequired({ inputRequests: { approve: inputRequired.elicit({ message, requestedSchema: external_exports.object({ allow: external_exports.boolean().meta({ title }) }) }) } });
+      }
+      approved.add(what);
+      return null;
+    };
     server.registerTool(
       "scan_repo",
       {
@@ -39289,25 +40136,8 @@ function serverFactory(options) {
         const { root, git, ledger } = open2();
         if (!git) throw new UserError("prove_fix needs a git repository to know what the code was before. Record the finding as fixed_unproven.");
         const runner = runnerFor(root, git, test_file);
-        if (!options.allowRun && !approved.has(runner.exe)) {
-          const answer = inputResponse(ctx.mcpReq.inputResponses, "approve");
-          if (answer.kind === "elicit" && answer.action !== "accept") throw new UserError("The user did not allow tests to run. Do not ask again. Record the finding as fixed_unproven.");
-          if (acceptedContent(ctx.mcpReq.inputResponses, "approve", external_exports.object({ allow: external_exports.boolean() }))?.allow !== true) {
-            if (answer.kind === "elicit") throw new UserError("The user did not allow tests to run. Do not ask again. Record the finding as fixed_unproven.");
-            if (!canAsk(server, ctx)) {
-              throw new UserError("This client cannot ask the user for approval. The user can start the server with --allow-run. Until then, run the test yourself and record the finding as fixed_unproven, with the command and result.");
-            }
-            return inputRequired({
-              inputRequests: {
-                approve: inputRequired.elicit({
-                  message: `Productionize wants to run tests from this project (first: ${test_file}) with ${runner.label}. ${sandboxed() ? "They run on temporary copies, inside the sandbox command you set." : "They run on temporary copies, but with your rights: they can read files and use the network."} This allows such tests until the server stops.`,
-                  requestedSchema: external_exports.object({ allow: external_exports.boolean().meta({ title: "Allow this project's tests to run" }) })
-                })
-              }
-            });
-          }
-          approved.add(runner.exe);
-        }
+        const question = consent(ctx, runner.exe, `Productionize wants to run tests from this project (first: ${test_file}) with ${runner.label}. ${sandboxed() ? "They run on temporary copies, inside the sandbox command you set." : "They run on temporary copies, but with your rights: they can read files and use the network."} This allows such tests until the server stops.`, "Allow this project's tests to run", "run the test yourself and record the finding as fixed_unproven, with the command and result");
+        if (question) return question;
         const token = ctx.mcpReq._meta?.progressToken;
         const { results, parts } = await inTurn(
           () => proveFixes({
@@ -39329,6 +40159,89 @@ function serverFactory(options) {
         if (parts && parts.untested.length > 0) lines.push(`These changed lines can go and every proven test still passes: ${parts.untested.join(", ")}. Test the ones that matter, and remove the ones that serve no finding.`);
         if (parts && parts.tried < parts.total) lines.push(`Took out ${parts.tried} of ${parts.total} changed parts, then stopped for time.`);
         return { content: text(lines.join("\n")), structuredContent: { results, parts } };
+      })
+    );
+    server.registerTool(
+      "audit",
+      {
+        title: "Work through the code",
+        description: "Gives the next parts of the code to read, with the questions that fit each part, until every one has an answer. Call it without answers to begin, then with your answers to get the next parts. An answer needs the line that shows it. For a defect, call record_finding first and give its ID.",
+        inputSchema: external_exports.object({
+          answers: external_exports.array(answerSchema).max(120).default([]).describe("Your answers to the parts you were given"),
+          path: external_exports.string().max(500).optional().describe("Only this folder or file")
+        }),
+        outputSchema: external_exports.object({
+          next: external_exports.array(external_exports.object({ file: external_exports.string(), from: external_exports.number(), to: external_exports.number(), questions: external_exports.array(external_exports.string()), look_at: external_exports.array(external_exports.number()) })),
+          questions: external_exports.record(external_exports.string(), external_exports.string()),
+          parts_left: external_exports.number(),
+          parts: external_exports.number()
+        }),
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+      },
+      ({ answers, path: path2 }) => guarded(() => inTurn(() => {
+        const { root, git, ledger } = open2();
+        const units = unitsOf(root, git, path2);
+        const audit = answer(root, ledger, ledger.record("audit", auditSchema) ?? {}, unitsOf(root, git), answers);
+        if (answers.length > 0) ledger.keep("audit", audit);
+        const left = openQuestions(audit, units);
+        let lines = 0;
+        const next = left.filter((unit, index) => (lines += unit.to - unit.from + 1) <= 600 || index === 0).slice(0, 12);
+        const asked = Object.fromEntries(Object.entries(QUESTIONS).filter(([name]) => next.some((unit) => unit.questions.includes(name))));
+        return {
+          content: text(next.length === 0 ? `Every question has an answer (${units.length} parts). Next: rehearse_deploy for an application, then fix.` : [
+            `${left.length} of ${units.length} parts are open. Read these, look for defects that no list names too, and answer each question:`,
+            ...next.map((unit) => `- ${unit.file}:${unit.from}-${unit.to} | ${unit.questions.join(", ")}${unit.look_at.length > 0 ? ` | lines ${unit.look_at.join(", ")}` : ""}`),
+            "",
+            ...Object.entries(asked).map(([name, question]) => `${name}: ${question}`)
+          ].join("\n")),
+          structuredContent: { next: next.map(({ file: file2, from, to, questions, look_at }) => ({ file: file2, from, to, questions, look_at })), questions: asked, parts_left: left.length, parts: units.length }
+        };
+      }))
+    );
+    server.registerTool(
+      "rehearse_deploy",
+      {
+        title: "Start the application and try to break it",
+        description: "Starts the application from a clean copy with test settings and does to it what production will do: migrations twice and once more, normal requests, a second user, wrong input, a huge body, a service that fails or hangs, a payment sent five times at once, a restart, SIGTERM, a missing setting, and the way from the previous version and back. No model decides the result. You say how to start it and what normal use is. Runs project code, so the user must approve it. Run it before you fix, to find defects, and again after your last edit. Not for libraries and scripts.",
+        inputSchema: external_exports.object({ recipe: recipeSchema.optional().describe("Leave it out to run the saved recipe again") }),
+        outputSchema: external_exports.object({ checks: external_exports.array(external_exports.object({ check: external_exports.string(), question: external_exports.string(), result: external_exports.string(), detail: external_exports.string() })), passed: external_exports.number(), failed: external_exports.number(), unknown: external_exports.number() }),
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }
+      },
+      ({ recipe: given }, ctx) => guarded(async () => {
+        const { root, git, ledger } = open2();
+        if (!git) throw new UserError("rehearse_deploy needs a git repository, to know which files belong to the project.");
+        const recipe = given ?? savedRecipe(ledger);
+        const lines = commandsOf(recipe).map((line) => line.join(" "));
+        const question = consent(ctx, "rehearse " + lines.join("\n"), `Productionize wants to start this project on your machine, from a temporary copy, with test settings: ${lines.join(" ; ")}. It runs with your rights: it can read files and use the network.`, "Allow these commands", "tell the user which commands you would have run");
+        if (question) return question;
+        const token = ctx.mcpReq._meta?.progressToken;
+        const result = await inTurn(async () => {
+          const done = await rehearse({
+            root,
+            git,
+            ledger,
+            recipe,
+            signal: ctx.mcpReq.signal,
+            onProgress: (progress, total, message) => {
+              if (token !== void 0) void ctx.mcpReq.notify({ method: "notifications/progress", params: { progressToken: token, progress, total, message } }).catch(() => {
+              });
+            }
+          });
+          ledger.keep("rehearsal", done);
+          return done;
+        });
+        const works = result.checks.some((c) => c.check === "requests" && c.result === "pass");
+        const hints = works ? result.checks.flatMap((c) => c.result === "unknown" && ADD[c.check] ? [`- ${c.check}: ${ADD[c.check]}`] : []) : [];
+        const count = (name) => result.checks.filter((c) => c.result === name).length;
+        const sorted = [...result.checks].sort((a, b) => ["fail", "accepted", "unknown", "pass"].indexOf(a.result) - ["fail", "accepted", "unknown", "pass"].indexOf(b.result));
+        return {
+          content: text([
+            `${count("pass")} passed, ${count("fail")} failed, ${count("unknown")} unknown. Record each failure as a finding, unless the recipe is wrong. An unknown is not a pass: improve the recipe if you can.`,
+            ...sorted.map((c) => `- ${c.result.toUpperCase()} ${c.check}: ${CHECKS[c.check]}. ${c.detail}`),
+            ...hints.length > 0 ? ["", "To decide more, call again with these in the recipe, where they fit the project:", ...hints] : []
+          ].join("\n")),
+          structuredContent: { checks: sorted.map((c) => ({ ...c, question: CHECKS[c.check] })), passed: count("pass"), failed: count("fail"), unknown: count("unknown") }
+        };
       })
     );
     server.registerTool(
@@ -39436,6 +40349,8 @@ var HELP = `productionize ${package_default.version}
   productionize [serve]           Run the MCP server on stdin and stdout
   productionize scan [path]       List candidates and explain them. Writes nothing
   productionize import <file>     Take the results of another scanner (SARIF) into the findings
+  productionize rehearse          Start the application with the saved recipe and try to break it. Needs --allow-run.
+                                  Exit code 0 nothing failed, 1 a check failed, 3 it could not run
   productionize gate              Check the evidence. Exit code 0 passed, 1 blocked, 2 incomplete, 3 it could not run
 
   --root <folder>    Project folder. Default: CLAUDE_PROJECT_DIR, then the current folder
@@ -39448,15 +40363,15 @@ var HELP = `productionize ${package_default.version}
   --json             Machine-readable output
 `;
 function writeReport(root, path2, text2) {
-  const target = resolve2(path2);
-  mkdirSync3(dirname4(target), { recursive: true });
-  if (isInside(root, target) && !isInside(root, realpathSync4.native(dirname4(target)))) throw new UserError(`${path2} leads out of the project through a link.`);
-  rmSync4(target, { force: true });
-  writeFileSync5(target, text2, { flag: "wx" });
+  const target = resolve3(path2);
+  mkdirSync4(dirname5(target), { recursive: true });
+  if (isInside(root, target) && !isInside(root, realpathSync5.native(dirname5(target)))) throw new UserError(`${path2} leads out of the project through a link.`);
+  rmSync5(target, { force: true });
+  writeFileSync6(target, text2, { flag: "wx" });
 }
 function uncommitted(root, git, commit) {
   const tree = git.tree(commit);
-  const gone = [...tree.keys()].filter((rel) => !lstatSync6(join9(root, rel), { throwIfNoEntry: false }));
+  const gone = [...tree.keys()].filter((rel) => !lstatSync7(join11(root, rel), { throwIfNoEntry: false }));
   return [...changedFiles(root, git.files(), tree), ...gone].filter((rel) => !rel.startsWith(".productionize/")).sort();
 }
 async function main() {
@@ -39479,16 +40394,16 @@ async function main() {
   if (values.version) return void console.log(package_default.version);
   const folder = values.root ?? process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
   const allowRun = values["allow-run"] || process.env.PRODUCTIONIZE_ALLOW_RUN === "1";
-  const [command = "serve", path2] = positionals;
+  const [command2 = "serve", path2] = positionals;
   if (values.sandbox !== void 0) useSandbox(folder, values.sandbox);
-  if (command === "serve") {
+  if (command2 === "serve") {
     serveStdio(serverFactory({ root: folder, allowRun, version: package_default.version }));
     console.error(`productionize ${package_default.version} is listening. Project: ${folder}`);
     return void 0;
   }
   const root = openRoot(folder);
   const git = Git.open(root);
-  if (command === "scan") {
+  if (command2 === "scan") {
     const { matches: _, ...result } = scan(root, git, path2);
     if (values.json) console.log(JSON.stringify(result, null, 2));
     else {
@@ -39503,13 +40418,13 @@ async function main() {
     }
     return result.incomplete ? 2 : 0;
   }
-  if (command === "import") {
+  if (command2 === "import") {
     if (!path2) throw new UserError("Give the SARIF file: productionize import results.sarif");
-    const full = resolve2(root, path2);
+    const full = resolve3(root, path2);
     const size = statSync2(full, { throwIfNoEntry: false })?.size;
     if (size === void 0) throw new UserError(`File not found: ${path2}`);
     if (size > 50 * 1024 * 1024) throw new UserError("The SARIF file is larger than 50 MB.");
-    const { findings, outside, left_out } = readSarif(root, readFileSync7(full, "utf8"));
+    const { findings, outside, left_out } = readSarif(root, readFileSync8(full, "utf8"));
     const ledger = new Ledger(root);
     const known = new Set(ledger.all().map((f) => f.id));
     const fresh = findings.filter((f) => !known.has(f.id));
@@ -39517,7 +40432,18 @@ async function main() {
     console.log(`${findings.length} results read, ${fresh.length} new. Each one is a candidate to judge.${outside ? ` ${outside} outside the project were skipped.` : ""}${left_out ? ` ${left_out} over the limit were left out.` : ""}`);
     return 0;
   }
-  if (command === "gate") {
+  if (command2 === "rehearse") {
+    if (!git) throw new UserError("rehearse needs a git repository.");
+    if (!allowRun) throw new UserError("rehearse starts the project's application. Add --allow-run.");
+    const ledger = new Ledger(root);
+    const saved = ledger.record("rehearsal", rehearsalSchema);
+    if (!saved) throw new UserError("There is no .productionize/rehearsal.json. Let your agent call rehearse_deploy once, and commit that file.");
+    const { checks, platform } = await rehearse({ root, git, ledger, recipe: saved.recipe });
+    if (values.json) console.log(JSON.stringify({ productionize: package_default.version, commit: git.commit(), platform, checks }, null, 2));
+    else for (const c of checks) console.log(`${c.result.toUpperCase().padEnd(9)}${CHECKS[c.check]}. ${c.detail.replace(/[\r\n]+/g, " ")}`);
+    return checks.some((c) => c.result === "fail") ? 1 : 0;
+  }
+  if (command2 === "gate") {
     let base;
     if (values.base) {
       const other = git?.commit(values.base);
@@ -39565,7 +40491,7 @@ async function main() {
     else console.log([...line("BLOCKED", gate.blockers), ...line("GAP", gate.gaps), "", evidenceTable(gate)].join("\n"));
     return { passed: 0, blocked: 1, incomplete: 2 }[gate.gate];
   }
-  throw new UserError(`Unknown command: ${command}
+  throw new UserError(`Unknown command: ${command2}
 
 ${HELP}`);
 }
