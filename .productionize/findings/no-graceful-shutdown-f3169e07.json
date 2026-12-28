@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "no-graceful-shutdown-f3169e07",
+  "source": "scan",
+  "rule": "no-graceful-shutdown",
+  "title": "Server that drops requests when it stops",
+  "trigger": "Found by a pattern.",
+  "outcome": "Every deploy and scale-down cuts off the requests in progress.",
+  "severity": "medium",
+  "files": [
+    "mcp/src/http.ts"
+  ],
+  "line": 95,
+  "status": "dismissed",
+  "reason": "This is the stand-in for other services during a rehearsal. It lives for seconds, serves only the application under test, and is closed when the rehearsal ends."
+}
